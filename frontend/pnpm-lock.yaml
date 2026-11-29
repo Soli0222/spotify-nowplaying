@@ -217,7 +217,7 @@ importers:
         specifier: ^14.6.13
         version: 14.6.13(@testing-library/dom@10.4.1)
       '@types/node':
-        specifier: ^26.6.10
+        specifier: ^26.6.11
         version: 26.6.11
       '@types/react':
         specifier: ^19.3.3
