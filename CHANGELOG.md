@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.6.3](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.2...v4.6.3) (2026-12-19)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update docker alpine to v3.25.1 ([#565](https://github.com/Soli0222/spotify-nowplaying/issues/565)) ([d67b135](https://github.com/Soli0222/spotify-nowplaying/commit/d67b1355a91d51df8b470a46cc17c15768246a76))
+* **deps:** update node @testing-library/user-event to ^14.6.15 ([#558](https://github.com/Soli0222/spotify-nowplaying/issues/558)) ([79569b1](https://github.com/Soli0222/spotify-nowplaying/commit/79569b1d6ae10d1a100e4d9fcfbd964a42be6914))
+* **deps:** update node @types/node to ^26.6.12 ([#559](https://github.com/Soli0222/spotify-nowplaying/issues/559)) ([7092ecf](https://github.com/Soli0222/spotify-nowplaying/commit/7092ecf9a94f63c433bcf21d435c1598838b9374))
+* **deps:** update node @types/react to ^19.3.4 ([#566](https://github.com/Soli0222/spotify-nowplaying/issues/566)) ([f25ac80](https://github.com/Soli0222/spotify-nowplaying/commit/f25ac8097c16596a64680e2e1e12e8ee0555312e))
+* **deps:** update node eslint to ^10.17.0 ([#564](https://github.com/Soli0222/spotify-nowplaying/issues/564)) ([3c4e377](https://github.com/Soli0222/spotify-nowplaying/commit/3c4e3777734be06195f34f2f2ecc25e2f90fcad5))
+* **deps:** update node i18next to ^27.2.12 ([#563](https://github.com/Soli0222/spotify-nowplaying/issues/563)) ([b5c62d7](https://github.com/Soli0222/spotify-nowplaying/commit/b5c62d7267efdcb782d54c32ac98e6b1614fbfc5))
+* **deps:** update node i18next to ^27.2.13 ([#570](https://github.com/Soli0222/spotify-nowplaying/issues/570)) ([b142ce1](https://github.com/Soli0222/spotify-nowplaying/commit/b142ce1127d8fb1d032e252926e896f3930461f4))
+* **deps:** update node jsdom to ^31.3.0 ([#560](https://github.com/Soli0222/spotify-nowplaying/issues/560)) ([6f43b1d](https://github.com/Soli0222/spotify-nowplaying/commit/6f43b1d9fdbcc832654508ceb7616f2cdaa369e5))
+* **deps:** update node pnpm to v12.29.0 ([#556](https://github.com/Soli0222/spotify-nowplaying/issues/556)) ([ce6d73d](https://github.com/Soli0222/spotify-nowplaying/commit/ce6d73df84d1559e365f7e1926970dd49aacab5c))
+* **deps:** update node typescript-eslint to ^8.76.0 ([#569](https://github.com/Soli0222/spotify-nowplaying/issues/569)) ([80568d9](https://github.com/Soli0222/spotify-nowplaying/commit/80568d939b3715a599b8bd75c2c777c3d9366f1d))
+* **deps:** update node vite to ^8.4.3 ([#567](https://github.com/Soli0222/spotify-nowplaying/issues/567)) ([9dc1454](https://github.com/Soli0222/spotify-nowplaying/commit/9dc145429faf1d1b1309aeb4bd7d375bf9f89d20))
+* **deps:** update node vite to ^8.4.4 ([#571](https://github.com/Soli0222/spotify-nowplaying/issues/571)) ([28b4f3a](https://github.com/Soli0222/spotify-nowplaying/commit/28b4f3a809f6e9f244273767850fcb741febe7f1))
+* **deps:** update node.js to v26.15.1 ([#553](https://github.com/Soli0222/spotify-nowplaying/issues/553)) ([ac08198](https://github.com/Soli0222/spotify-nowplaying/commit/ac08198fd41ee8c6aeaf938bf168b8c6b4c29005))
+* **deps:** update node.js to v26.15.1 ([#568](https://github.com/Soli0222/spotify-nowplaying/issues/568)) ([eb495ee](https://github.com/Soli0222/spotify-nowplaying/commit/eb495ee2b62235134ea767866ef49282bb4cf510))
+
 ## [4.6.2](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.1...v4.6.2) (2026-12-13)
 
 
