@@ -24,4 +24,9 @@
 go.work
 
 .DS_Store
-.env
+.env*
+!.env.example
+!.env.*.example
+/server
+.idea/
+.vscode/

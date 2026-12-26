@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 function Login() {
   const { t } = useTranslation()
-  
+
   return (
     <div className="flex-center">
       <div className="login-container">

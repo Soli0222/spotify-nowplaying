@@ -34,12 +34,12 @@ function App() {
       />
       <Route
         path="/"
-        element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />}
+        element={<Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />}
       />
       {/* Fallback for SPA */}
       <Route
         path="*"
-        element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />}
+        element={<Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />}
       />
     </Routes>
   )

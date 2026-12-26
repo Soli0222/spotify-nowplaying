@@ -1,0 +1,8 @@
+pre-commit:
+  commands:
+    go-lint:
+      glob: '*.go'
+      run: golangci-lint run
+    frontend-format:
+      glob: 'frontend/**/*.{ts,tsx}'
+      run: pnpm --dir frontend format:check
