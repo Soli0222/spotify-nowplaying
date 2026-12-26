@@ -126,7 +126,7 @@ export async function logout(): Promise<void> {
 }
 
 // Twitter eligibility
-export interface TwitterEligibility {
+interface TwitterEligibility {
   eligible: boolean
   reason?: string
 }

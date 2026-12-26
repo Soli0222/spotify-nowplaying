@@ -1,3 +1,4 @@
+// Command server serves the Spotify NowPlaying API and frontend.
 package main
 
 import (
@@ -25,22 +26,7 @@ import (
 )
 
 func main() {
-	if err := godotenv.Load(); err != nil {
-		log.Println("Not using .env file")
-	}
-
-	requiredVars := []string{
-		"SERVER_URI",
-		"SPOTIFY_CLIENT_ID",
-		"SPOTIFY_CLIENT_SECRET",
-		"BASE_URL",
-	}
-
-	for _, v := range requiredVars {
-		if os.Getenv(v) == "" {
-			log.Fatalf("Environment variable %s is not set", v)
-		}
-	}
+	loadEnvironment()
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -63,63 +49,14 @@ func main() {
 		}
 	}()
 
-	e := echo.New()
-
-	// カスタムロガーミドルウェア（ステータスコードに応じてログレベルを変更）
-	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
-		LogStatus:   true,
-		LogURI:      true,
-		LogMethod:   true,
-		LogLatency:  true,
-		LogRemoteIP: true,
-		LogHost:     true,
-		LogError:    true,
-		LogValuesFunc: func(c echo.Context, v middleware.RequestLoggerValues) error {
-			level := "INFO"
-			if v.Status >= 500 {
-				level = "ERROR"
-			} else if v.Status >= 400 {
-				level = "WARN"
-			}
-
-			log.Printf(`{"time":"%s","level":"%s","remote_ip":"%s","host":"%s","method":"%s","uri":"%s","status":%d,"latency":"%s"}`,
-				v.StartTime.Format(time.RFC3339Nano),
-				level,
-				v.RemoteIP,
-				v.Host,
-				v.Method,
-				v.URI,
-				v.Status,
-				v.Latency.String(),
-			)
-			return nil
-		},
-	}))
-	e.Use(middleware.Recover())
-	e.Use(metrics.PrometheusMiddleware())
+	e := newServer()
 
 	// SpotifyクライアントとHandlerを初期化
 	spotifyClient := spotify.NewHTTPClient()
 	twitterClient := twitter.NewHTTPClient()
 	h := handler.NewHandler(spotifyClient)
 
-	// Construct DATABASE_URL from POSTGRES_* env vars if not explicitly set
-	databaseURL := os.Getenv("DATABASE_URL")
-	if databaseURL == "" {
-		user := os.Getenv("POSTGRES_USER")
-		password := os.Getenv("POSTGRES_PASSWORD")
-		host := os.Getenv("POSTGRES_HOST")
-		port := os.Getenv("POSTGRES_PORT")
-		dbname := os.Getenv("POSTGRES_DB")
-
-		if user != "" && host != "" && port != "" && dbname != "" {
-			if password != "" {
-				databaseURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, password, host, port, dbname)
-			} else {
-				databaseURL = fmt.Sprintf("postgres://%s@%s:%s/%s?sslmode=disable", user, host, port, dbname)
-			}
-		}
-	}
+	databaseURL := databaseURLFromEnv()
 
 	// Database接続（オプション - databaseURLが設定されている場合のみ）
 	var db *store.Store
@@ -240,6 +177,29 @@ func main() {
 		}
 	}()
 
+	shutdownOnSignal(e, metricsServer)
+}
+
+func loadEnvironment() {
+	if err := godotenv.Load(); err != nil {
+		log.Println("Not using .env file")
+	}
+
+	requiredVars := []string{
+		"SERVER_URI",
+		"SPOTIFY_CLIENT_ID",
+		"SPOTIFY_CLIENT_SECRET",
+		"BASE_URL",
+	}
+
+	for _, v := range requiredVars {
+		if os.Getenv(v) == "" {
+			log.Fatalf("Environment variable %s is not set", v)
+		}
+	}
+}
+
+func shutdownOnSignal(e *echo.Echo, metricsServer *http.Server) {
 	// シグナル待機
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
@@ -262,6 +222,65 @@ func main() {
 	}
 
 	log.Println("Servers gracefully stopped")
+}
+
+func newServer() *echo.Echo {
+	e := echo.New()
+
+	// カスタムロガーミドルウェア（ステータスコードに応じてログレベルを変更）
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogStatus:   true,
+		LogURI:      true,
+		LogMethod:   true,
+		LogLatency:  true,
+		LogRemoteIP: true,
+		LogHost:     true,
+		LogError:    true,
+		LogValuesFunc: func(_ echo.Context, v middleware.RequestLoggerValues) error {
+			level := "INFO"
+			if v.Status >= 500 {
+				level = "ERROR"
+			} else if v.Status >= 400 {
+				level = "WARN"
+			}
+
+			log.Printf(`{"time":"%s","level":"%s","remote_ip":"%s","host":"%s","method":"%s","uri":"%s","status":%d,"latency":"%s"}`,
+				v.StartTime.Format(time.RFC3339Nano),
+				level,
+				v.RemoteIP,
+				v.Host,
+				v.Method,
+				v.URI,
+				v.Status,
+				v.Latency.String(),
+			)
+			return nil
+		},
+	}))
+	e.Use(middleware.Recover())
+	e.Use(metrics.PrometheusMiddleware())
+	return e
+}
+
+func databaseURLFromEnv() string {
+	// Construct DATABASE_URL from POSTGRES_* env vars if not explicitly set
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		user := os.Getenv("POSTGRES_USER")
+		password := os.Getenv("POSTGRES_PASSWORD")
+		host := os.Getenv("POSTGRES_HOST")
+		port := os.Getenv("POSTGRES_PORT")
+		dbname := os.Getenv("POSTGRES_DB")
+
+		if user != "" && host != "" && port != "" && dbname != "" {
+			if password != "" {
+				databaseURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, password, host, port, dbname)
+			} else {
+				databaseURL = fmt.Sprintf("postgres://%s@%s:%s/%s?sslmode=disable", user, host, port, dbname)
+			}
+		}
+	}
+	return databaseURL
 }
 
 // serveSPA serves the SPA index.html for frontend routes

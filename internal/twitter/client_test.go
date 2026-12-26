@@ -49,7 +49,7 @@ func TestRefreshToken_Success(t *testing.T) {
 }
 
 func TestRefreshToken_KeepsCurrentRefreshTokenWhenNotRotated(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(Tokens{ExpiresIn: 7200, AccessToken: "new-access"})
 	}))
 	defer server.Close()
@@ -65,7 +65,7 @@ func TestRefreshToken_InvalidGrantRequiresReauth(t *testing.T) {
 	// invalid_grant is what a revoked or already-rotated refresh token comes
 	// back as, whichever status Twitter picks for it.
 	for _, status := range []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(status)
 			_, _ = w.Write([]byte(`{"error":"invalid_grant","error_description":"Value passed for the refresh token was invalid."}`))
 		}))
@@ -82,7 +82,7 @@ func TestRefreshToken_MisconfigurationIsNotReauth(t *testing.T) {
 	// These share invalid_grant's status but are this application's problem:
 	// reconnecting would never fix them.
 	for _, code := range []string{"invalid_client", "invalid_request", "unauthorized_client", "unsupported_grant_type"} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = fmt.Fprintf(w, `{"error":%q}`, code)
 		}))
@@ -100,7 +100,7 @@ func TestRefreshToken_MisconfigurationIsNotReauth(t *testing.T) {
 }
 
 func TestRefreshToken_NonJSONErrorIsNotReauth(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte("Unauthorized"))
 	}))
@@ -117,7 +117,7 @@ func TestRefreshToken_NonJSONErrorIsNotReauth(t *testing.T) {
 }
 
 func TestRefreshToken_ServerErrorIsNotReauth(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer server.Close()
@@ -179,7 +179,7 @@ func TestPostTweet(t *testing.T) {
 }
 
 func TestPostTweet_UnauthorizedIsAPIError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte("Unauthorized"))
 	}))
@@ -195,7 +195,7 @@ func TestPostTweet_UnauthorizedIsAPIError(t *testing.T) {
 }
 
 func TestGetUserInfo(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"data":{"id":"1","name":"Test","username":"test","profile_image_url":"https://example.com/a.jpg"}}`))
 	}))
 	defer server.Close()

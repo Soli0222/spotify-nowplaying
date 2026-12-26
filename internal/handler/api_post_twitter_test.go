@@ -26,7 +26,7 @@ type fakeTwitterTokenStore struct {
 	err           error
 }
 
-func (s *fakeTwitterTokenStore) EnsureTwitterToken(ctx context.Context, userID uuid.UUID, refresh func(context.Context, store.TwitterTokens) (*store.TwitterTokens, error)) (store.TwitterTokens, error) {
+func (s *fakeTwitterTokenStore) EnsureTwitterToken(ctx context.Context, _ uuid.UUID, refresh func(context.Context, store.TwitterTokens) (*store.TwitterTokens, error)) (store.TwitterTokens, error) {
 	if s.err != nil {
 		return store.TwitterTokens{}, s.err
 	}
@@ -53,15 +53,15 @@ type fakeTwitterClient struct {
 	refreshErr    error
 }
 
-func (c *fakeTwitterClient) ExchangeToken(ctx context.Context, code, redirectURI, codeVerifier string) (*twitter.Tokens, error) {
+func (c *fakeTwitterClient) ExchangeToken(context.Context, string, string, string) (*twitter.Tokens, error) {
 	return nil, errors.New("not implemented")
 }
 
-func (c *fakeTwitterClient) GetUserInfo(ctx context.Context, accessToken string) (*twitter.UserInfo, error) {
+func (c *fakeTwitterClient) GetUserInfo(context.Context, string) (*twitter.UserInfo, error) {
 	return nil, errors.New("not implemented")
 }
 
-func (c *fakeTwitterClient) RefreshToken(ctx context.Context, refreshToken string) (*twitter.Tokens, error) {
+func (c *fakeTwitterClient) RefreshToken(_ context.Context, refreshToken string) (*twitter.Tokens, error) {
 	c.refreshCalls = append(c.refreshCalls, refreshToken)
 	if c.refreshErr != nil {
 		return nil, c.refreshErr
@@ -69,7 +69,7 @@ func (c *fakeTwitterClient) RefreshToken(ctx context.Context, refreshToken strin
 	return c.refreshTokens, nil
 }
 
-func (c *fakeTwitterClient) PostTweet(ctx context.Context, accessToken, text string) error {
+func (c *fakeTwitterClient) PostTweet(_ context.Context, accessToken, _ string) error {
 	c.postedTokens = append(c.postedTokens, accessToken)
 	if len(c.postErrs) == 0 {
 		return nil

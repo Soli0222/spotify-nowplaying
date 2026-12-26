@@ -57,19 +57,19 @@ func TestPrometheusMiddleware_DifferentStatusCodes(t *testing.T) {
 	}
 }
 
-func TestHttpRequestsTotal(t *testing.T) {
-	require.NotNil(t, HttpRequestsTotal)
+func TestHTTPRequestsTotal(t *testing.T) {
+	require.NotNil(t, HTTPRequestsTotal)
 
 	assert.NotPanics(t, func() {
-		HttpRequestsTotal.WithLabelValues("GET", "/test", "200").Inc()
+		HTTPRequestsTotal.WithLabelValues("GET", "/test", "200").Inc()
 	})
 }
 
-func TestHttpRequestDuration(t *testing.T) {
-	require.NotNil(t, HttpRequestDuration)
+func TestHTTPRequestDuration(t *testing.T) {
+	require.NotNil(t, HTTPRequestDuration)
 
 	assert.NotPanics(t, func() {
-		HttpRequestDuration.WithLabelValues("GET", "/test").Observe(0.5)
+		HTTPRequestDuration.WithLabelValues("GET", "/test").Observe(0.5)
 	})
 }
 

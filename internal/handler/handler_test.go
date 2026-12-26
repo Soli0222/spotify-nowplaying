@@ -184,7 +184,7 @@ func TestTweetCallbackHandler_Success(t *testing.T) {
 	t.Setenv("BASE_URL", "http://localhost")
 
 	mockClient := &MockSpotifyClient{
-		ExchangeTokenFunc: func(code, redirectURI string) (*spotify.Tokens, error) {
+		ExchangeTokenFunc: func(code, _ string) (*spotify.Tokens, error) {
 			assert.Equal(t, "test-code", code)
 			return &spotify.Tokens{
 				AccessToken:  "test-access-token",
@@ -275,7 +275,7 @@ func TestNoteHomeHandler_Success(t *testing.T) {
 
 func TestTweetHomeHandler_Success(t *testing.T) {
 	mockClient := &MockSpotifyClient{
-		GetPlayerDataFunc: func(accessToken string) (*spotify.PlayerResponse, time.Duration, error) {
+		GetPlayerDataFunc: func(string) (*spotify.PlayerResponse, time.Duration, error) {
 			return &spotify.PlayerResponse{
 				CurrentlyPlayingType: "track",
 				Item: spotify.Item{
@@ -306,7 +306,7 @@ func TestTweetHomeHandler_Success(t *testing.T) {
 
 func TestHomeHandler_APIError(t *testing.T) {
 	mockClient := &MockSpotifyClient{
-		GetPlayerDataFunc: func(accessToken string) (*spotify.PlayerResponse, time.Duration, error) {
+		GetPlayerDataFunc: func(string) (*spotify.PlayerResponse, time.Duration, error) {
 			return &spotify.PlayerResponse{}, 50 * time.Millisecond, &spotify.APIError{StatusCode: 401}
 		},
 	}

@@ -172,14 +172,14 @@ function Dashboard() {
         </h1>
         <nav>
           <div className="lang-switcher">
-            <button 
-              className={i18n.language === 'ja' ? 'active' : ''} 
+            <button
+              className={i18n.language === 'ja' ? 'active' : ''}
               onClick={() => i18n.changeLanguage('ja')}
             >
               日本語
             </button>
-            <button 
-              className={i18n.language === 'en' ? 'active' : ''} 
+            <button
+              className={i18n.language === 'en' ? 'active' : ''}
               onClick={() => i18n.changeLanguage('en')}
             >
               EN
@@ -195,14 +195,24 @@ function Dashboard() {
         {successMessage && (
           <div className="alert success">
             {successMessage}
-            <button onClick={() => setSuccessMessage('')} style={{ float: 'right', background: 'none', border: 'none', color: 'inherit' }}>×</button>
+            <button
+              onClick={() => setSuccessMessage('')}
+              style={{ float: 'right', background: 'none', border: 'none', color: 'inherit' }}
+            >
+              ×
+            </button>
           </div>
         )}
 
         {errorMessage && (
           <div className="alert error">
             {errorMessage}
-            <button onClick={() => setErrorMessage('')} style={{ float: 'right', background: 'none', border: 'none', color: 'inherit' }}>×</button>
+            <button
+              onClick={() => setErrorMessage('')}
+              style={{ float: 'right', background: 'none', border: 'none', color: 'inherit' }}
+            >
+              ×
+            </button>
           </div>
         )}
 
@@ -212,22 +222,26 @@ function Dashboard() {
           <div className="card-row">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               {userInfo.spotify_image_url && (
-                <img 
-                  src={userInfo.spotify_image_url} 
-                  alt="Spotify profile" 
-                  style={{ 
-                    width: '48px', 
-                    height: '48px', 
+                <img
+                  src={userInfo.spotify_image_url}
+                  alt="Spotify profile"
+                  style={{
+                    width: '48px',
+                    height: '48px',
                     borderRadius: '50%',
-                    objectFit: 'cover'
-                  }} 
+                    objectFit: 'cover',
+                  }}
                 />
               )}
               <span>
                 {userInfo.spotify_display_name ? (
-                  <>{t('spotify.connectedAs')}: <strong>{userInfo.spotify_display_name}</strong></>
+                  <>
+                    {t('spotify.connectedAs')}: <strong>{userInfo.spotify_display_name}</strong>
+                  </>
                 ) : (
-                  <>{t('spotify.connectedAs')}: <strong>{userInfo.spotify_user_id}</strong></>
+                  <>
+                    {t('spotify.connectedAs')}: <strong>{userInfo.spotify_user_id}</strong>
+                  </>
                 )}
               </span>
             </div>
@@ -243,24 +257,28 @@ function Dashboard() {
               <div className="card-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                   {userInfo.misskey_avatar_url && (
-                    <img 
-                      src={userInfo.misskey_avatar_url} 
-                      alt="Misskey avatar" 
-                      style={{ 
-                        width: '48px', 
-                        height: '48px', 
+                    <img
+                      src={userInfo.misskey_avatar_url}
+                      alt="Misskey avatar"
+                      style={{
+                        width: '48px',
+                        height: '48px',
                         borderRadius: '50%',
-                        objectFit: 'cover'
-                      }} 
+                        objectFit: 'cover',
+                      }}
                     />
                   )}
                   <div>
                     <div>
                       <strong>{userInfo.misskey_username || t('misskey.unknown')}</strong>
-                      {userInfo.misskey_host && <span style={{ color: '#888' }}>@{userInfo.misskey_host}</span>}
+                      {userInfo.misskey_host && (
+                        <span style={{ color: '#888' }}>@{userInfo.misskey_host}</span>
+                      )}
                     </div>
                     {userInfo.misskey_instance_url && (
-                      <div style={{ fontSize: '0.9em', color: '#666' }}>{userInfo.misskey_instance_url}</div>
+                      <div style={{ fontSize: '0.9em', color: '#666' }}>
+                        {userInfo.misskey_instance_url}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -309,20 +327,22 @@ function Dashboard() {
               <div className="card-row">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                   {userInfo.twitter_avatar_url && (
-                    <img 
-                      src={userInfo.twitter_avatar_url} 
-                      alt="Twitter avatar" 
-                      style={{ 
-                        width: '48px', 
-                        height: '48px', 
+                    <img
+                      src={userInfo.twitter_avatar_url}
+                      alt="Twitter avatar"
+                      style={{
+                        width: '48px',
+                        height: '48px',
                         borderRadius: '50%',
-                        objectFit: 'cover'
-                      }} 
+                        objectFit: 'cover',
+                      }}
                     />
                   )}
                   <span>
                     {userInfo.twitter_username ? (
-                      <>{t('twitter.connectedAs')}: <strong>@{userInfo.twitter_username}</strong></>
+                      <>
+                        {t('twitter.connectedAs')}: <strong>@{userInfo.twitter_username}</strong>
+                      </>
                     ) : (
                       <>{t('twitter.connected')}</>
                     )}
@@ -389,7 +409,7 @@ function Dashboard() {
           <p style={{ color: '#888', marginBottom: '1rem', fontSize: '0.9rem' }}>
             {t('api.headerToken.description')}
           </p>
-          
+
           {generatedToken && (
             <div className="token-display">
               <p>⚠️ {t('api.headerToken.warning')}</p>
@@ -401,9 +421,19 @@ function Dashboard() {
           )}
 
           <div className="card-row">
-            <span>{t('api.headerToken.status')}: {userInfo.api_header_token_enabled ? t('api.headerToken.enabled') : t('api.headerToken.disabled')}</span>
-            <span className={`status-badge ${userInfo.api_header_token_enabled ? 'connected' : 'disconnected'}`}>
-              {userInfo.api_header_token_enabled ? t('api.headerToken.enabled') : t('api.headerToken.disabled')}
+            <span>
+              {t('api.headerToken.status')}
+              {': '}
+              {userInfo.api_header_token_enabled
+                ? t('api.headerToken.enabled')
+                : t('api.headerToken.disabled')}
+            </span>
+            <span
+              className={`status-badge ${userInfo.api_header_token_enabled ? 'connected' : 'disconnected'}`}
+            >
+              {userInfo.api_header_token_enabled
+                ? t('api.headerToken.enabled')
+                : t('api.headerToken.disabled')}
             </span>
           </div>
 
@@ -413,7 +443,9 @@ function Dashboard() {
               onClick={() => generateTokenMutation.mutate()}
               disabled={generateTokenMutation.isPending}
             >
-              {userInfo.api_header_token_enabled ? t('api.headerToken.regenerate') : t('api.headerToken.generate')}
+              {userInfo.api_header_token_enabled
+                ? t('api.headerToken.regenerate')
+                : t('api.headerToken.generate')}
             </button>
             {userInfo.api_header_token_enabled && (
               <button
@@ -433,18 +465,24 @@ function Dashboard() {
           <p style={{ color: '#888', marginBottom: '1rem', fontSize: '0.9rem' }}>
             {t('api.examples.description')}
           </p>
-          
-          <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>{t('api.examples.withHeaderTitle')}:</h3>
+
+          <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
+            {t('api.examples.withHeaderTitle')}:
+          </h3>
           <div className="code-block">
             <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{apiPostUrl}"</code>
           </div>
 
-          <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.5rem' }}>{t('api.examples.misskeyOnlyTitle')}:</h3>
+          <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.5rem' }}>
+            {t('api.examples.misskeyOnlyTitle')}:
+          </h3>
           <div className="code-block">
             <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{apiPostUrl}?target=misskey"</code>
           </div>
 
-          <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.5rem' }}>{t('api.examples.twitterOnlyTitle')}:</h3>
+          <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.5rem' }}>
+            {t('api.examples.twitterOnlyTitle')}:
+          </h3>
           <div className="code-block">
             <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{apiPostUrl}?target=twitter"</code>
           </div>

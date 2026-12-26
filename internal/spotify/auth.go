@@ -1,3 +1,4 @@
+// Package spotify provides OAuth and playback API clients for Spotify.
 package spotify
 
 // Tokens はSpotify OAuthトークンレスポンス

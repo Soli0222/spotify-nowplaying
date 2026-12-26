@@ -1,3 +1,4 @@
+// Package crypto protects stored tokens using the configured encryption key.
 package crypto
 
 import (
