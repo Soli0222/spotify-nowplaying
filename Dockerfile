@@ -8,7 +8,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # Backend build stage
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.23 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 ADD ./ ./
