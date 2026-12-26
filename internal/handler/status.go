@@ -7,6 +7,7 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
+// StatusHandler reports the server status and response time.
 func StatusHandler(c echo.Context) error {
 	start := time.Now()
 

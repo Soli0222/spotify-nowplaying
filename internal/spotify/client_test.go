@@ -46,7 +46,7 @@ func TestHTTPClient_GetPlayerData_Success(t *testing.T) {
 }
 
 func TestHTTPClient_GetPlayerData_APIError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	defer server.Close()
@@ -67,7 +67,7 @@ func TestHTTPClient_GetPlayerData_APIError(t *testing.T) {
 }
 
 func TestHTTPClient_GetPlayerData_InvalidJSON(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("invalid json"))
 	}))
 	defer server.Close()
@@ -123,7 +123,7 @@ func TestHTTPClient_ExchangeToken_APIError(t *testing.T) {
 	t.Setenv("SPOTIFY_CLIENT_ID", "test-client-id")
 	t.Setenv("SPOTIFY_CLIENT_SECRET", "test-client-secret")
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"error": "invalid_grant"}`))
 	}))

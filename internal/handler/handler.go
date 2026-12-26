@@ -19,6 +19,7 @@ const legacySpotifyOAuthStateCookie = "legacy_spotify_oauth_state"
 // Platform はシェア先プラットフォームを表す
 type Platform string
 
+// Platforms identify the destination for sharing Spotify playback.
 const (
 	PlatformMisskey Platform = "Misskey"
 	PlatformTwitter Platform = "Twitter"

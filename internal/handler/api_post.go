@@ -1,3 +1,4 @@
+// Package handler provides the HTTP endpoints for Spotify NowPlaying.
 package handler
 
 import (
@@ -52,6 +53,7 @@ func twitterTokenNeedsRefresh(expiresAt time.Time, now time.Time) bool {
 // PostTarget represents the target platform for posting
 type PostTarget string
 
+// Posting targets select one configured platform or both.
 const (
 	PostTargetMisskey PostTarget = "misskey"
 	PostTargetTwitter PostTarget = "twitter"
@@ -118,21 +120,31 @@ func (h *APIPostHandler) PostNowPlaying(c echo.Context) error {
 		return c.JSON(http.StatusUnauthorized, PostResponse{Success: false, Message: "invalid token"})
 	}
 
-	// Get target from query param (default: both)
-	targetStr := c.QueryParam("target")
-	var target PostTarget
-	switch strings.ToLower(targetStr) {
-	case "misskey":
-		target = PostTargetMisskey
-	case "twitter":
-		target = PostTargetTwitter
-	default:
-		target = PostTargetBoth
-	}
+	target := requestedPostTarget(c.QueryParam("target"))
 
+	playerResp, status, message := h.getPlayerData(ctx, user)
+	if status != 0 {
+		return c.JSON(status, PostResponse{Success: false, Message: message})
+	}
+	status, response := h.publishNowPlaying(ctx, user, target, playerResp)
+	return c.JSON(status, response)
+}
+
+func requestedPostTarget(target string) PostTarget {
+	switch strings.ToLower(target) {
+	case "misskey":
+		return PostTargetMisskey
+	case "twitter":
+		return PostTargetTwitter
+	default:
+		return PostTargetBoth
+	}
+}
+
+func (h *APIPostHandler) getPlayerData(ctx context.Context, user *store.User) (*spotify.PlayerResponse, int, string) {
 	// Check if Spotify token is available
 	if !user.SpotifyAccessToken.Valid || user.SpotifyAccessToken.String == "" {
-		return c.JSON(http.StatusBadRequest, PostResponse{Success: false, Message: "spotify not connected"})
+		return nil, http.StatusBadRequest, "spotify not connected"
 	}
 
 	// Get currently playing from Spotify
@@ -143,38 +155,41 @@ func (h *APIPostHandler) PostNowPlaying(c echo.Context) error {
 			if apiErr.StatusCode == 401 {
 				// Token expired, try to refresh
 				if !user.SpotifyRefreshToken.Valid || user.SpotifyRefreshToken.String == "" {
-					return c.JSON(http.StatusUnauthorized, PostResponse{Success: false, Message: "spotify token expired and no refresh token available"})
+					return nil, http.StatusUnauthorized, "spotify token expired and no refresh token available"
 				}
 
 				newTokens, refreshErr := h.spotifyClient.RefreshToken(user.SpotifyRefreshToken.String)
 				if refreshErr != nil {
-					return c.JSON(http.StatusUnauthorized, PostResponse{Success: false, Message: "failed to refresh spotify token"})
+					return nil, http.StatusUnauthorized, "failed to refresh spotify token"
 				}
 
 				// Update tokens in database
 				expiresAt := time.Now().Add(time.Duration(newTokens.ExpiresIn) * time.Second)
 				if updateErr := h.store.UpdateSpotifyToken(ctx, user.ID, newTokens.AccessToken, newTokens.RefreshToken, expiresAt); updateErr != nil {
-					return c.JSON(http.StatusInternalServerError, PostResponse{Success: false, Message: "failed to update spotify token"})
+					return nil, http.StatusInternalServerError, "failed to update spotify token"
 				}
 
 				// Retry with new access token
 				accessToken = newTokens.AccessToken
 				playerResp, _, err = h.spotifyClient.GetPlayerData(accessToken)
 				if err != nil {
-					return c.JSON(http.StatusInternalServerError, PostResponse{Success: false, Message: "failed to get player data after token refresh"})
+					return nil, http.StatusInternalServerError, "failed to get player data after token refresh"
 				}
 			} else {
-				return c.JSON(http.StatusBadRequest, PostResponse{Success: false, Message: fmt.Sprintf("spotify api error: %d", apiErr.StatusCode)})
+				return nil, http.StatusBadRequest, fmt.Sprintf("spotify api error: %d", apiErr.StatusCode)
 			}
 		} else {
-			return c.JSON(http.StatusInternalServerError, PostResponse{Success: false, Message: "failed to get player data"})
+			return nil, http.StatusInternalServerError, "failed to get player data"
 		}
 	}
+	return playerResp, 0, ""
+}
 
+func (h *APIPostHandler) publishNowPlaying(ctx context.Context, user *store.User, target PostTarget, playerResp *spotify.PlayerResponse) (int, PostResponse) {
 	// Parse player response to get track data
 	trackData, contentType := spotify.ParsePlayerResponse(playerResp)
 	if contentType == "unknown" {
-		return c.JSON(http.StatusOK, PostResponse{Success: false, Message: "nothing is playing"})
+		return http.StatusOK, PostResponse{Success: false, Message: "nothing is playing"}
 	}
 
 	// Build the post text (same format as existing implementation)
@@ -190,41 +205,22 @@ func (h *APIPostHandler) PostNowPlaying(c echo.Context) error {
 	attempted := 0
 	succeeded := 0
 
-	// Post to Misskey
-	if target == PostTargetMisskey || target == PostTargetBoth {
-		if user.MisskeyAccessToken.Valid && user.MisskeyAccessToken.String != "" {
+	record := func(platform, result string, tried bool) {
+		results[platform] = result
+		if tried {
 			attempted++
-			err := h.postToMisskey(user.MisskeyInstanceURL.String, user.MisskeyAccessToken.String, postText)
-			if err != nil {
-				results["misskey"] = fmt.Sprintf("error: %s", err.Error())
-			} else {
-				results["misskey"] = "success"
-				succeeded++
-			}
-		} else {
-			results["misskey"] = "not connected"
+		}
+		if result == "success" {
+			succeeded++
 		}
 	}
-
-	// Post to Twitter
+	if target == PostTargetMisskey || target == PostTargetBoth {
+		result, tried := h.misskeyPostResult(user, postText)
+		record("misskey", result, tried)
+	}
 	if target == PostTargetTwitter || target == PostTargetBoth {
-		if user.TwitterAccessToken.Valid && user.TwitterAccessToken.String != "" {
-			attempted++
-			err := h.postToTwitter(ctx, user.ID, postText)
-			switch {
-			case err == nil:
-				results["twitter"] = "success"
-				succeeded++
-			case errors.Is(err, twitter.ErrReauthRequired):
-				results["twitter"] = "error: twitter token expired, reconnect required"
-			case errors.Is(err, store.ErrTwitterNotConnected):
-				results["twitter"] = "not connected"
-			default:
-				results["twitter"] = fmt.Sprintf("error: %s", err.Error())
-			}
-		} else {
-			results["twitter"] = "not connected"
-		}
+		result, tried := h.twitterPostResult(ctx, user, postText)
+		record("twitter", result, tried)
 	}
 
 	// Every platform we actually tried to post to failed: report it as an error
@@ -234,11 +230,37 @@ func (h *APIPostHandler) PostNowPlaying(c echo.Context) error {
 		status = http.StatusBadGateway
 	}
 
-	return c.JSON(status, PostResponse{
+	return status, PostResponse{
 		Success: succeeded > 0,
 		Message: postText,
 		Results: results,
-	})
+	}
+}
+
+func (h *APIPostHandler) misskeyPostResult(user *store.User, text string) (string, bool) {
+	if !user.MisskeyAccessToken.Valid || user.MisskeyAccessToken.String == "" {
+		return "not connected", false
+	}
+	if err := h.postToMisskey(user.MisskeyInstanceURL.String, user.MisskeyAccessToken.String, text); err != nil {
+		return fmt.Sprintf("error: %s", err.Error()), true
+	}
+	return "success", true
+}
+
+func (h *APIPostHandler) twitterPostResult(ctx context.Context, user *store.User, text string) (string, bool) {
+	if !user.TwitterAccessToken.Valid || user.TwitterAccessToken.String == "" {
+		return "not connected", false
+	}
+	switch err := h.postToTwitter(ctx, user.ID, text); {
+	case err == nil:
+		return "success", true
+	case errors.Is(err, twitter.ErrReauthRequired):
+		return "error: twitter token expired, reconnect required", true
+	case errors.Is(err, store.ErrTwitterNotConnected):
+		return "not connected", true
+	default:
+		return fmt.Sprintf("error: %s", err.Error()), true
+	}
 }
 
 // postToMisskey posts a note to Misskey

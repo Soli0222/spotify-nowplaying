@@ -1,3 +1,4 @@
+// Package store persists users, tokens, and application state in PostgreSQL.
 package store
 
 import (

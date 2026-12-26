@@ -102,6 +102,12 @@ func (h *SettingsHandler) GetUserInfo(c echo.Context) error {
 		resp.TwitterAvatarURL = user.TwitterAvatarURL.String
 	}
 
+	h.addSpotifyProfile(user, &resp)
+
+	return c.JSON(http.StatusOK, resp)
+}
+
+func (h *SettingsHandler) addSpotifyProfile(user *store.User, resp *UserInfoResponse) {
 	// Fetch Spotify user profile if access token is available
 	if user.SpotifyAccessToken.Valid && user.SpotifyAccessToken.String != "" {
 		profile, err := h.getSpotifyUserProfile(user.SpotifyAccessToken.String)
@@ -114,8 +120,6 @@ func (h *SettingsHandler) GetUserInfo(c echo.Context) error {
 		}
 		// Ignore error - just don't show profile info if API call fails
 	}
-
-	return c.JSON(http.StatusOK, resp)
 }
 
 // getSpotifyUserProfile fetches the user profile from Spotify API

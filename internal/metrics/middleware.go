@@ -25,8 +25,8 @@ func PrometheusMiddleware() echo.MiddlewareFunc {
 				path = c.Request().URL.Path
 			}
 
-			HttpRequestsTotal.WithLabelValues(method, path, strconv.Itoa(status)).Inc()
-			HttpRequestDuration.WithLabelValues(method, path).Observe(duration)
+			HTTPRequestsTotal.WithLabelValues(method, path, strconv.Itoa(status)).Inc()
+			HTTPRequestDuration.WithLabelValues(method, path).Observe(duration)
 
 			return err
 		}

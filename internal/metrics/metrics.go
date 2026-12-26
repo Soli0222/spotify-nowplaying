@@ -1,3 +1,4 @@
+// Package metrics exposes request and application metrics for Prometheus.
 package metrics
 
 import (
@@ -6,8 +7,8 @@ import (
 )
 
 var (
-	// HTTPリクエスト関連
-	HttpRequestsTotal = promauto.NewCounterVec(
+	// HTTPRequestsTotal counts HTTP requests by method, path, and status.
+	HTTPRequestsTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "http_requests_total",
 			Help: "Total number of HTTP requests",
@@ -15,7 +16,8 @@ var (
 		[]string{"method", "path", "status"},
 	)
 
-	HttpRequestDuration = promauto.NewHistogramVec(
+	// HTTPRequestDuration records HTTP request latency by method and path.
+	HTTPRequestDuration = promauto.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Name:    "http_request_duration_seconds",
 			Help:    "HTTP request duration in seconds",
@@ -24,7 +26,7 @@ var (
 		[]string{"method", "path"},
 	)
 
-	// アプリケーション固有メトリクス
+	// SpotifyAPIRequestsTotal counts Spotify API requests by endpoint and status.
 	SpotifyAPIRequestsTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "spotify_api_requests_total",
@@ -33,6 +35,7 @@ var (
 		[]string{"endpoint", "status"},
 	)
 
+	// SpotifyAPIRequestDuration records Spotify API request latency by endpoint.
 	SpotifyAPIRequestDuration = promauto.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Name:    "spotify_api_request_duration_seconds",
@@ -42,6 +45,7 @@ var (
 		[]string{"endpoint"},
 	)
 
+	// ShareRedirectsTotal counts share redirects by platform and content type.
 	ShareRedirectsTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "share_redirects_total",
@@ -50,6 +54,7 @@ var (
 		[]string{"platform", "content_type"},
 	)
 
+	// OAuthCallbacksTotal counts OAuth callbacks by platform and status.
 	OAuthCallbacksTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "oauth_callbacks_total",

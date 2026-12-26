@@ -1,3 +1,4 @@
+// Package auth manages sessions and HTTP authentication for the application.
 package auth
 
 import (
@@ -19,10 +20,19 @@ import (
 )
 
 var (
+	// ErrInvalidToken indicates that a token could not be validated.
 	ErrInvalidToken = errors.New("invalid token")
+
+	// ErrExpiredToken indicates that a token has passed its expiration time.
 	ErrExpiredToken = errors.New("expired token")
+
+	// ErrMissingToken indicates that a request did not supply a token.
 	ErrMissingToken = errors.New("missing token")
+
+	// ErrMissingState indicates that an OAuth callback did not supply state.
 	ErrMissingState = errors.New("missing oauth state")
+
+	// ErrInvalidState indicates that OAuth state did not match.
 	ErrInvalidState = errors.New("invalid oauth state")
 )
 

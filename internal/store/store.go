@@ -9,7 +9,7 @@ import (
 
 	"github.com/Soli0222/spotify-nowplaying/internal/crypto"
 	"github.com/google/uuid"
-	_ "github.com/lib/pq"
+	_ "github.com/lib/pq" // Register the postgres driver used by database/sql.
 )
 
 // User represents a user in the database
@@ -355,41 +355,9 @@ func (s *Store) EnsureTwitterToken(ctx context.Context, userID uuid.UUID, refres
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		accessToken  sql.NullString
-		refreshToken sql.NullString
-		expiresAt    sql.NullTime
-	)
-	err = tx.QueryRowContext(ctx, `
-		SELECT twitter_access_token, twitter_refresh_token, twitter_token_expires_at
-		FROM users
-		WHERE id = $1
-		FOR UPDATE
-	`, userID).Scan(&accessToken, &refreshToken, &expiresAt)
+	current, err := lockTwitterTokens(ctx, tx, userID)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return TwitterTokens{}, ErrTwitterNotConnected
-		}
-		return TwitterTokens{}, fmt.Errorf("failed to lock twitter token: %w", err)
-	}
-
-	if !accessToken.Valid || accessToken.String == "" {
-		return TwitterTokens{}, ErrTwitterNotConnected
-	}
-
-	current := TwitterTokens{}
-	current.AccessToken, err = crypto.DecryptToken(accessToken.String)
-	if err != nil {
-		return TwitterTokens{}, fmt.Errorf("failed to decrypt twitter access token: %w", err)
-	}
-	if refreshToken.Valid && refreshToken.String != "" {
-		current.RefreshToken, err = crypto.DecryptToken(refreshToken.String)
-		if err != nil {
-			return TwitterTokens{}, fmt.Errorf("failed to decrypt twitter refresh token: %w", err)
-		}
-	}
-	if expiresAt.Valid {
-		current.ExpiresAt = expiresAt.Time
+		return TwitterTokens{}, err
 	}
 
 	updated, err := refresh(ctx, current)
@@ -428,6 +396,46 @@ func (s *Store) EnsureTwitterToken(ctx context.Context, userID uuid.UUID, refres
 	}
 
 	return *updated, nil
+}
+
+func lockTwitterTokens(ctx context.Context, tx *sql.Tx, userID uuid.UUID) (TwitterTokens, error) {
+	var (
+		accessToken  sql.NullString
+		refreshToken sql.NullString
+		expiresAt    sql.NullTime
+	)
+	err := tx.QueryRowContext(ctx, `
+		SELECT twitter_access_token, twitter_refresh_token, twitter_token_expires_at
+		FROM users
+		WHERE id = $1
+		FOR UPDATE
+	`, userID).Scan(&accessToken, &refreshToken, &expiresAt)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return TwitterTokens{}, ErrTwitterNotConnected
+		}
+		return TwitterTokens{}, fmt.Errorf("failed to lock twitter token: %w", err)
+	}
+
+	if !accessToken.Valid || accessToken.String == "" {
+		return TwitterTokens{}, ErrTwitterNotConnected
+	}
+
+	current := TwitterTokens{}
+	current.AccessToken, err = crypto.DecryptToken(accessToken.String)
+	if err != nil {
+		return TwitterTokens{}, fmt.Errorf("failed to decrypt twitter access token: %w", err)
+	}
+	if refreshToken.Valid && refreshToken.String != "" {
+		current.RefreshToken, err = crypto.DecryptToken(refreshToken.String)
+		if err != nil {
+			return TwitterTokens{}, fmt.Errorf("failed to decrypt twitter refresh token: %w", err)
+		}
+	}
+	if expiresAt.Valid {
+		current.ExpiresAt = expiresAt.Time
+	}
+	return current, nil
 }
 
 // UpdateSpotifyToken updates the Spotify token for a user
