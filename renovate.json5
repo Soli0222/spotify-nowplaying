@@ -1,32 +1,14 @@
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
-    'config:recommended',
-    'security:minimumReleaseAgeNpm',
-    ':dependencyDashboard',
     'github>Soli0222/repo-baseline',
   ],
-  pinDigests: false,
-  timezone: 'Asia/Tokyo',
   rangeStrategy: 'bump',
   prConcurrentLimit: 20,
   prHourlyLimit: 10,
   reviewers: [
     'Soli0222',
   ],
-  assignees: [
-    'Soli0222',
-  ],
-  semanticCommits: 'enabled',
-  prCreation: 'immediate',
-  rebaseWhen: 'auto',
-  dependencyDashboard: true,
-  vulnerabilityAlerts: {
-    enabled: true,
-    labels: [
-      'security',
-    ],
-  },
   'helm-values': {
     enabled: false,
   },
@@ -70,7 +52,6 @@
         'github-actions',
       ],
       commitMessageTopic: 'GitHub Action {{depName}}',
-      automerge: true,
     },
     {
       matchManagers: [
@@ -83,7 +64,6 @@
       ],
       commitMessageTopic: 'Docker {{depName}}',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     {
       matchDepNames: [
@@ -92,7 +72,6 @@
       groupName: 'node',
       commitMessageTopic: 'Node.js',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     {
       matchManagers: [
@@ -100,7 +79,6 @@
       ],
       commitMessageTopic: 'Node {{depName}}',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     {
       matchManagers: [
@@ -108,7 +86,6 @@
       ],
       commitMessageTopic: 'Go {{depName}}',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     // Go のバージョンは go.mod の go directive (gomod) と Dockerfile のビルド用
     // ベースイメージ (dockerfile) の 2 箇所にある。別々の PR で上がると go.mod だけ
@@ -128,7 +105,6 @@
       groupName: 'golang version',
       commitMessageTopic: 'Go version',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     {
       matchManagers: [
