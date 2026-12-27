@@ -215,7 +215,7 @@ func (h *APIPostHandler) publishNowPlaying(ctx context.Context, user *store.User
 		}
 	}
 	if target == PostTargetMisskey || target == PostTargetBoth {
-		result, tried := h.misskeyPostResult(user, postText)
+		result, tried := h.misskeyPostResult(ctx, user, postText)
 		record("misskey", result, tried)
 	}
 	if target == PostTargetTwitter || target == PostTargetBoth {
@@ -237,11 +237,11 @@ func (h *APIPostHandler) publishNowPlaying(ctx context.Context, user *store.User
 	}
 }
 
-func (h *APIPostHandler) misskeyPostResult(user *store.User, text string) (string, bool) {
+func (h *APIPostHandler) misskeyPostResult(ctx context.Context, user *store.User, text string) (string, bool) {
 	if !user.MisskeyAccessToken.Valid || user.MisskeyAccessToken.String == "" {
 		return "not connected", false
 	}
-	if err := h.postToMisskey(user.MisskeyInstanceURL.String, user.MisskeyAccessToken.String, text); err != nil {
+	if err := h.postToMisskey(ctx, user.MisskeyInstanceURL.String, user.MisskeyAccessToken.String, text); err != nil {
 		return fmt.Sprintf("error: %s", err.Error()), true
 	}
 	return "success", true
@@ -264,13 +264,12 @@ func (h *APIPostHandler) twitterPostResult(ctx context.Context, user *store.User
 }
 
 // postToMisskey posts a note to Misskey
-func (h *APIPostHandler) postToMisskey(instanceURL, accessToken, text string) error {
+func (h *APIPostHandler) postToMisskey(ctx context.Context, instanceURL, accessToken, text string) error {
 	// Ensure instance URL has protocol
 	if !strings.HasPrefix(instanceURL, "http://") && !strings.HasPrefix(instanceURL, "https://") {
 		instanceURL = "https://" + instanceURL
 	}
-	var err error
-	instanceURL, err = validatePublicHTTPSURL(strings.TrimSuffix(instanceURL, "/"))
+	instanceURL, err := normalizeMisskeyInstanceURL(instanceURL)
 	if err != nil {
 		return fmt.Errorf("invalid misskey instance URL: %w", err)
 	}
@@ -287,15 +286,14 @@ func (h *APIPostHandler) postToMisskey(instanceURL, accessToken, text string) er
 	}
 
 	url := fmt.Sprintf("%s/api/notes/create", instanceURL)
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonBody))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonBody))
 	if err != nil {
 		return fmt.Errorf("failed to create request: %w", err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := misskeyPostClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to send request: %w", err)
 	}

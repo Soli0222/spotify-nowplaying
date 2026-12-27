@@ -30,6 +30,9 @@ https://open.spotify.com/track/5WehEFiES0ebVqgXpYQ8Fi
 - **Twitter OAuth 2.0 PKCE** - Twitterアカウント連携
 - **ヘッダートークン認証** - オプションでAPIにセキュリティ層を追加
 
+MiAuth と Twitter 連携は、開始したブラウザでコールバックを完了してください。
+MiAuth の確認、ユーザー情報の取得、投稿には、公開 IP アドレスへ解決され、リダイレクトなしで API にアクセスできる HTTPS の Misskey インスタンス URL を指定してください。
+
 ## デモ
 
 Spotifyで音楽を再生した状態で、[ここ](https://spn.soli0222.com/tweet)にアクセスしてみてください。  
@@ -205,6 +208,11 @@ docker compose up -d
 - アプリケーション（ポート8080）
 - PostgreSQL（ポート5432）
 - メトリクス（ポート9090）
+
+### Helm
+
+Helm チャートでは、アプリコンテナを既定で UID/GID `1001`、読み取り専用ルートファイルシステム、`RuntimeDefault` の seccomp プロファイルで実行します。
+アプリ Pod には ServiceAccount トークンを自動マウントしません。同梱の PostgreSQL Deployment はこれらのアプリ用設定の対象外です。
 
 ## ビルド
 

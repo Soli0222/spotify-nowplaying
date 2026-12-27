@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"net/http"
 	"strconv"
 	"time"
 
@@ -16,13 +17,12 @@ func PrometheusMiddleware() echo.MiddlewareFunc {
 			err := next(c)
 
 			duration := time.Since(start).Seconds()
-			status := c.Response().Status
+			status := responseStatus(c.Response(), err)
 			method := c.Request().Method
 			path := c.Path()
 
-			// パスが空の場合はリクエストURIを使用
 			if path == "" {
-				path = c.Request().URL.Path
+				path = "unmatched"
 			}
 
 			HTTPRequestsTotal.WithLabelValues(method, path, strconv.Itoa(status)).Inc()
@@ -31,4 +31,18 @@ func PrometheusMiddleware() echo.MiddlewareFunc {
 			return err
 		}
 	}
+}
+
+func responseStatus(resp *echo.Response, err error) int {
+	if err == nil || resp.Committed {
+		return resp.Status
+	}
+	// Echo turns returned errors into responses after the middleware unwinds.
+	if httpErr, ok := err.(*echo.HTTPError); ok {
+		if internal, ok := httpErr.Internal.(*echo.HTTPError); ok {
+			return internal.Code
+		}
+		return httpErr.Code
+	}
+	return http.StatusInternalServerError
 }
