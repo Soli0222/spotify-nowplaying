@@ -1,1 +1,12 @@
+.git
+.github/
+**/.env*
+!.env.example
 charts/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+docker-compose.yml
+**/*.md
+coverage.out
+server

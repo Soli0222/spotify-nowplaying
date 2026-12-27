@@ -2,14 +2,15 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/Soli0222/spotify-nowplaying/internal/auth"
 	"github.com/Soli0222/spotify-nowplaying/internal/store"
@@ -17,9 +18,19 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
+const miAuthStateCookie = "miauth_state"
+
+type miAuthStore interface {
+	CreateMiAuthSession(context.Context, uuid.UUID, uuid.UUID, string) error
+	GetMiAuthSession(context.Context, uuid.UUID) (*store.MiAuthSession, error)
+	UpdateMisskeyToken(context.Context, uuid.UUID, string, string, string, string, string, string) error
+	DeleteMiAuthSession(context.Context, uuid.UUID) error
+	DisconnectMisskey(context.Context, uuid.UUID) error
+}
+
 // MiAuthHandler handles MiAuth authentication
 type MiAuthHandler struct {
-	store     *store.Store
+	store     miAuthStore
 	jwtConfig auth.JWTConfig
 }
 
@@ -75,7 +86,8 @@ func (h *MiAuthHandler) StartMiAuth(c echo.Context) error {
 		instanceURL = "https://" + instanceURL
 	}
 
-	instanceURL, err = validatePublicHTTPSURL(strings.TrimSuffix(instanceURL, "/"))
+	ctx := c.Request().Context()
+	instanceURL, err = validatePublicHTTPSURL(ctx, instanceURL)
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid instance_url"})
 	}
@@ -84,7 +96,6 @@ func (h *MiAuthHandler) StartMiAuth(c echo.Context) error {
 	sessionID := uuid.New()
 
 	// Store the session
-	ctx := c.Request().Context()
 	if err := h.store.CreateMiAuthSession(ctx, userID, sessionID, instanceURL); err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create session"})
 	}
@@ -108,6 +119,7 @@ func (h *MiAuthHandler) StartMiAuth(c echo.Context) error {
 		permission,
 	)
 
+	auth.SetOAuthStateCookie(c, miAuthStateCookie, sessionID.String())
 	return c.JSON(http.StatusOK, MiAuthStartResponse{AuthURL: authURL})
 }
 
@@ -123,6 +135,10 @@ func (h *MiAuthHandler) CallbackMiAuth(c echo.Context) error {
 	if err != nil {
 		return c.Redirect(http.StatusFound, "/dashboard?error=invalid_session")
 	}
+	if err := auth.ValidateOAuthState(c, miAuthStateCookie, sessionIDStr); err != nil {
+		return c.Redirect(http.StatusFound, "/dashboard?error=invalid_session")
+	}
+	auth.ClearOAuthStateCookie(c, miAuthStateCookie)
 
 	ctx := c.Request().Context()
 
@@ -135,37 +151,18 @@ func (h *MiAuthHandler) CallbackMiAuth(c echo.Context) error {
 		return c.Redirect(http.StatusFound, "/dashboard?error=session_not_found")
 	}
 
-	instanceURL, err := validatePublicHTTPSURL(session.InstanceURL)
+	instanceURL, err := normalizeMisskeyInstanceURL(session.InstanceURL)
 	if err != nil {
 		return c.Redirect(http.StatusFound, "/dashboard?error=invalid_instance")
 	}
 
-	// Call MiAuth check API
-	checkURL := fmt.Sprintf("%s/api/miauth/%s/check", instanceURL, sessionID.String())
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Post(checkURL, "application/json", bytes.NewBuffer([]byte("{}")))
-	if err != nil {
-		return c.Redirect(http.StatusFound, "/dashboard?error=check_failed")
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return c.Redirect(http.StatusFound, "/dashboard?error=read_failed")
-	}
-
-	var checkResp MiAuthCheckResponse
-	if err := json.Unmarshal(body, &checkResp); err != nil {
-		return c.Redirect(http.StatusFound, "/dashboard?error=parse_failed")
-	}
-
-	if !checkResp.OK || checkResp.Token == "" {
-		return c.Redirect(http.StatusFound, "/dashboard?error=auth_failed")
+	checkResp, errorCode := checkMiAuth(ctx, instanceURL, sessionID)
+	if errorCode != "" {
+		return c.Redirect(http.StatusFound, "/dashboard?error="+errorCode)
 	}
 
 	// Fetch Misskey user info (including avatar)
-	misskeyUser, err := h.getMisskeyUserInfo(instanceURL, checkResp.Token)
+	misskeyUser, err := h.getMisskeyUserInfo(ctx, instanceURL, checkResp.Token)
 	if err != nil {
 		// If we can't get full user info, use what we have from checkResp
 		misskeyUser = &MisskeyUserInfo{
@@ -194,6 +191,39 @@ func (h *MiAuthHandler) CallbackMiAuth(c echo.Context) error {
 	return c.Redirect(http.StatusFound, "/dashboard?success=misskey_connected")
 }
 
+func checkMiAuth(ctx context.Context, instanceURL string, sessionID uuid.UUID) (*MiAuthCheckResponse, string) {
+	checkURL := fmt.Sprintf("%s/api/miauth/%s/check", instanceURL, sessionID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, checkURL, bytes.NewBufferString("{}"))
+	if err != nil {
+		return nil, "invalid_instance"
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := misskeyAuthClient.Do(req)
+	if errors.Is(err, errInvalidPublicHTTPSURL) {
+		return nil, "invalid_instance"
+	}
+	if err != nil {
+		return nil, "check_failed"
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, "check_failed"
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, "read_failed"
+	}
+	var checkResp MiAuthCheckResponse
+	if err := json.Unmarshal(body, &checkResp); err != nil {
+		return nil, "parse_failed"
+	}
+	if !checkResp.OK || checkResp.Token == "" {
+		return nil, "auth_failed"
+	}
+	return &checkResp, ""
+}
+
 // DisconnectMisskey disconnects Misskey from the user account
 // DELETE /api/miauth
 func (h *MiAuthHandler) DisconnectMisskey(c echo.Context) error {
@@ -218,22 +248,21 @@ type MisskeyUserInfo struct {
 }
 
 // getMisskeyUserInfo fetches the Misskey user information
-func (h *MiAuthHandler) getMisskeyUserInfo(instanceURL, accessToken string) (*MisskeyUserInfo, error) {
+func (h *MiAuthHandler) getMisskeyUserInfo(ctx context.Context, instanceURL, accessToken string) (*MisskeyUserInfo, error) {
 	reqBody := map[string]string{"i": accessToken}
 	jsonBody, err := json.Marshal(reqBody)
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", instanceURL+"/api/i", bytes.NewBuffer(jsonBody))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, instanceURL+"/api/i", bytes.NewBuffer(jsonBody))
 	if err != nil {
 		return nil, err
 	}
 
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := misskeyAuthClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

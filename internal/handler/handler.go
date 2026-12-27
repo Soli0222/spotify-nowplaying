@@ -127,6 +127,8 @@ func (h *Handler) callbackHandler(c echo.Context, platform Platform, platformLab
 		Name:     "access_token",
 		Value:    tokens.AccessToken,
 		HttpOnly: true,
+		Secure:   os.Getenv("ENV") == "production",
+		SameSite: http.SameSiteLaxMode,
 	}
 	c.SetCookie(cookie)
 

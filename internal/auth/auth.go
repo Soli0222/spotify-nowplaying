@@ -4,6 +4,7 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -240,7 +241,7 @@ func ValidateOAuthState(c echo.Context, cookieName, receivedState string) error 
 	if err != nil || cookie.Value == "" {
 		return ErrMissingState
 	}
-	if cookie.Value != receivedState {
+	if subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(receivedState)) != 1 {
 		return ErrInvalidState
 	}
 	return nil

@@ -6,9 +6,64 @@ import (
 	"testing"
 
 	"github.com/labstack/echo/v4"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPrometheusMiddlewareUsesBoundedRouteLabels(t *testing.T) {
+	e := echo.New()
+	e.Use(PrometheusMiddleware())
+	e.GET("/metrics-test/:id", func(_ echo.Context) error {
+		return echo.ErrNotFound
+	})
+
+	for _, path := range []string{"/missed-metrics-path-one", "/missed-metrics-path-two", "/metrics-test/missing-id"} {
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, http.StatusNotFound, rec.Code)
+	}
+
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(HTTPRequestsTotal, HTTPRequestDuration)
+	t.Cleanup(func() {
+		for _, path := range []string{"unmatched", "/metrics-test/:id", "/missed-metrics-path-one", "/missed-metrics-path-two", "/metrics-test/missing-id"} {
+			HTTPRequestsTotal.DeleteLabelValues("GET", path, "404")
+			HTTPRequestDuration.DeleteLabelValues("GET", path)
+		}
+	})
+	families, err := registry.Gather()
+	require.NoError(t, err)
+	counts := map[string]float64{}
+	observations := map[string]uint64{}
+	for _, family := range families {
+		for _, metric := range family.GetMetric() {
+			labels := map[string]string{}
+			for _, label := range metric.GetLabel() {
+				labels[label.GetName()] = label.GetValue()
+			}
+			if labels["method"] != "GET" {
+				continue
+			}
+			switch family.GetName() {
+			case "http_requests_total":
+				if labels["status"] == "404" {
+					counts[labels["path"]] = metric.GetCounter().GetValue()
+				}
+			case "http_request_duration_seconds":
+				observations[labels["path"]] = metric.GetHistogram().GetSampleCount()
+			}
+		}
+	}
+	assert.Equal(t, float64(2), counts["unmatched"])
+	assert.Equal(t, float64(1), counts["/metrics-test/:id"])
+	assert.Equal(t, uint64(2), observations["unmatched"])
+	assert.Equal(t, uint64(1), observations["/metrics-test/:id"])
+	for _, path := range []string{"/missed-metrics-path-one", "/missed-metrics-path-two", "/metrics-test/missing-id"} {
+		assert.NotContains(t, counts, path)
+		assert.NotContains(t, observations, path)
+	}
+}
 
 func TestPrometheusMiddleware(t *testing.T) {
 	e := echo.New()

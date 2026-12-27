@@ -143,6 +143,7 @@ func TestTweetCallbackHandler_MissingCode(t *testing.T) {
 
 func TestNoteCallbackHandler_Success(t *testing.T) {
 	t.Setenv("BASE_URL", "http://localhost")
+	t.Setenv("ENV", "production")
 
 	mockClient := &MockSpotifyClient{
 		ExchangeTokenFunc: func(code, redirectURI string) (*spotify.Tokens, error) {
@@ -178,10 +179,14 @@ func TestNoteCallbackHandler_Success(t *testing.T) {
 	}
 	require.NotNil(t, accessTokenCookie)
 	assert.Equal(t, "test-access-token", accessTokenCookie.Value)
+	assert.True(t, accessTokenCookie.HttpOnly)
+	assert.True(t, accessTokenCookie.Secure)
+	assert.Equal(t, http.SameSiteLaxMode, accessTokenCookie.SameSite)
 }
 
 func TestTweetCallbackHandler_Success(t *testing.T) {
 	t.Setenv("BASE_URL", "http://localhost")
+	t.Setenv("ENV", "development")
 
 	mockClient := &MockSpotifyClient{
 		ExchangeTokenFunc: func(code, _ string) (*spotify.Tokens, error) {
@@ -205,6 +210,15 @@ func TestTweetCallbackHandler_Success(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusFound, rec.Code)
 	assert.Equal(t, "/tweet/home", rec.Header().Get("Location"))
+	for _, cookie := range rec.Result().Cookies() {
+		if cookie.Name == "access_token" {
+			assert.True(t, cookie.HttpOnly)
+			assert.False(t, cookie.Secure)
+			assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+			return
+		}
+	}
+	t.Fatal("access_token cookie not set")
 }
 
 func TestNoteHomeHandler_NoCookie(t *testing.T) {

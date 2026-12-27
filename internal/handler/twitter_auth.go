@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,12 +11,24 @@ import (
 	"github.com/Soli0222/spotify-nowplaying/internal/auth"
 	"github.com/Soli0222/spotify-nowplaying/internal/store"
 	"github.com/Soli0222/spotify-nowplaying/internal/twitter"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 )
 
+const twitterOAuthStateCookie = "twitter_oauth_state"
+
+type twitterAuthStore interface {
+	GetUserByID(context.Context, uuid.UUID) (*store.User, error)
+	CreateTwitterPKCESession(context.Context, uuid.UUID, string, string) error
+	GetTwitterPKCESession(context.Context, string) (*store.TwitterPKCESession, error)
+	UpdateTwitterToken(context.Context, uuid.UUID, string, string, time.Time, string, string, string) error
+	DeleteTwitterPKCESession(context.Context, string) error
+	DisconnectTwitter(context.Context, uuid.UUID) error
+}
+
 // TwitterAuthHandler handles Twitter OAuth 2.0 PKCE authentication
 type TwitterAuthHandler struct {
-	store         *store.Store
+	store         twitterAuthStore
 	twitterClient twitter.Client
 	jwtConfig     auth.JWTConfig
 }
@@ -93,6 +106,7 @@ func (h *TwitterAuthHandler) StartTwitterAuth(c echo.Context) error {
 		url.QueryEscape(challenge),
 	)
 
+	auth.SetOAuthStateCookie(c, twitterOAuthStateCookie, state)
 	return c.Redirect(http.StatusFound, authURL)
 }
 
@@ -103,12 +117,19 @@ func (h *TwitterAuthHandler) CallbackTwitterAuth(c echo.Context) error {
 	state := c.QueryParam("state")
 	errorParam := c.QueryParam("error")
 
+	if errorParam == "" && (code == "" || state == "") {
+		return c.Redirect(http.StatusFound, "/dashboard?error=missing_params")
+	}
+
+	stateErr := auth.ValidateOAuthState(c, twitterOAuthStateCookie, state)
+	if stateErr == nil {
+		auth.ClearOAuthStateCookie(c, twitterOAuthStateCookie)
+	}
 	if errorParam != "" {
 		return c.Redirect(http.StatusFound, "/dashboard?error=twitter_auth_denied")
 	}
-
-	if code == "" || state == "" {
-		return c.Redirect(http.StatusFound, "/dashboard?error=missing_params")
+	if stateErr != nil {
+		return c.Redirect(http.StatusFound, "/dashboard?error=invalid_state")
 	}
 
 	ctx := c.Request().Context()
