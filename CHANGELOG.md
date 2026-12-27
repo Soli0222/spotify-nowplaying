@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.6.5](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.4...v4.6.5) (2026-12-27)
+
+
+### バグ修正・依存関係の更新
+
+* **docker:** build with Go 1.27.5 and track the golang image without the alpine minor ([#590](https://github.com/Soli0222/spotify-nowplaying/issues/590)) ([d93245d](https://github.com/Soli0222/spotify-nowplaying/commit/d93245dd21082b7030b83c1ad0a53498f44d8531))
+
 ## [4.6.4](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.3...v4.6.4) (2026-12-26)
 
 
