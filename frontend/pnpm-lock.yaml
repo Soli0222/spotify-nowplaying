@@ -186,7 +186,7 @@ importers:
   .:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.10
+        specifier: ^5.108.11
         version: 5.109.0(@types/react@19.3.4)(react@19.3.1)
       i18next:
         specifier: ^27.2.17
