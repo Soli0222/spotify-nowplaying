@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import { checkAuth } from './api'
+import { Loading } from './components/SettingsChrome'
 
 function App() {
   const { data: authData, isLoading } = useQuery({
@@ -11,13 +12,7 @@ function App() {
   })
 
   if (isLoading) {
-    return (
-      <div className="flex-center">
-        <div className="loading">
-          <div className="spinner"></div>
-        </div>
-      </div>
-    )
+    return <Loading />
   }
 
   const isAuthenticated = authData?.authenticated ?? false

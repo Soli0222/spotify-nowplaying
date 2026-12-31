@@ -1,20 +1,23 @@
 import { useTranslation } from 'react-i18next'
+import { AppMark, SettingsToolbar } from '../components/SettingsChrome'
 
 function Login() {
   const { t } = useTranslation()
 
   return (
-    <div className="flex-center">
-      <div className="login-container">
-        <h1>
-          <span className="spotify-logo">♪</span> Spotify NowPlaying
-        </h1>
-        <p>{t('app.description')}</p>
-        <a href="/api/auth/spotify">
-          <button className="primary">{t('app.loginWithSpotify')}</button>
-        </a>
-      </div>
-    </div>
+    <>
+      <SettingsToolbar />
+      <main className="screen-center login">
+        <section className="settings-sheet login-sheet" aria-labelledby="login-title">
+          <AppMark service="app" />
+          <h1 id="login-title">Spotify NowPlaying</h1>
+          <p>{t('app.description')}</p>
+          <a className="push-button primary" href="/api/auth/spotify">
+            {t('app.loginWithSpotify')}
+          </a>
+        </section>
+      </main>
+    </>
   )
 }
 

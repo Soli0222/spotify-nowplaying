@@ -6,14 +6,18 @@ describe('Login', () => {
   it('renders the Spotify NowPlaying title', () => {
     render(<Login />)
 
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('Spotify NowPlaying')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Spotify NowPlaying', level: 1 }),
+    ).toBeInTheDocument()
   })
 
-  it('renders the Spotify logo', () => {
+  it('offers a language selector before login', () => {
     render(<Login />)
 
-    expect(screen.getByText('♪')).toBeInTheDocument()
+    const language = screen.getByRole('group', { name: 'language.label' })
+    expect(language).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '日本語' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('renders the description text', () => {
@@ -23,18 +27,10 @@ describe('Login', () => {
     expect(screen.getByText('app.description')).toBeInTheDocument()
   })
 
-  it('renders the login button', () => {
+  it('links to Spotify auth', () => {
     render(<Login />)
 
-    const button = screen.getByRole('button', { name: 'app.loginWithSpotify' })
-    expect(button).toBeInTheDocument()
-    expect(button).toHaveClass('primary')
-  })
-
-  it('login button links to Spotify auth', () => {
-    render(<Login />)
-
-    const link = screen.getByRole('link')
+    const link = screen.getByRole('link', { name: 'app.loginWithSpotify' })
     expect(link).toHaveAttribute('href', '/api/auth/spotify')
   })
 })

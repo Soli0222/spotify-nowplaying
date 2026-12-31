@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import {
   getUserInfo,
   getAppConfig,
-  startMiAuth,
   disconnectMisskey,
   disconnectTwitter,
   generateHeaderToken,
@@ -13,481 +12,395 @@ import {
   regenerateAPIURLToken,
   logout,
 } from '../api'
+import MisskeyDialog from '../components/MisskeyDialog'
+import { AppMark, Loading, SettingsToolbar } from '../components/SettingsChrome'
+
+function AccountRow({
+  service,
+  title,
+  detail,
+  instanceUrl,
+  avatar,
+  action,
+}: {
+  service: 'spotify' | 'misskey' | 'twitter'
+  title: string
+  detail?: string
+  instanceUrl?: string
+  avatar?: string
+  action?: ReactNode
+}) {
+  return (
+    <li className="account-row">
+      <AppMark service={service} />
+      <div className="account-info">
+        <h3>{title}</h3>
+        {detail && (
+          <div className="account-detail">
+            {avatar && <img src={avatar} width="18" height="18" alt="" />}
+            <span>{detail}</span>
+          </div>
+        )}
+        {instanceUrl && <code className="instance-url">{instanceUrl}</code>}
+      </div>
+      {action && <div className="account-action">{action}</div>}
+    </li>
+  )
+}
 
 function Dashboard() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-
-  // Get initial messages from URL params
-  const getInitialMessages = () => {
-    const success = searchParams.get('success')
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(() => {
     const error = searchParams.get('error')
-    let successMsg = ''
-    let errorMsg = ''
-
-    if (success) {
-      switch (success) {
-        case 'misskey_connected':
-          successMsg = t('messages.misskeyConnected')
-          break
-        case 'twitter_connected':
-          successMsg = t('messages.twitterConnected')
-          break
-        default:
-          successMsg = t('messages.operationSuccess')
-      }
-    }
-
-    if (error) {
-      errorMsg = `${t('messages.error')}: ${error.replace(/_/g, ' ')}`
-    }
-
-    return { successMsg, errorMsg }
-  }
-
-  const initialMessages = getInitialMessages()
-  const [misskeyInstance, setMisskeyInstance] = useState('')
-  const [successMessage, setSuccessMessage] = useState(initialMessages.successMsg)
-  const [errorMessage, setErrorMessage] = useState(initialMessages.errorMsg)
+    if (error) return { kind: 'error', text: `${t('messages.error')}: ${error.replace(/_/g, ' ')}` }
+    const success = searchParams.get('success')
+    if (!success) return null
+    const message =
+      success === 'misskey_connected'
+        ? 'messages.misskeyConnected'
+        : success === 'twitter_connected'
+          ? 'messages.twitterConnected'
+          : 'messages.operationSuccess'
+    return { kind: 'success', text: t(message) }
+  })
   const [generatedToken, setGeneratedToken] = useState<string | null>(null)
 
   const { data: userInfo, isLoading } = useQuery({
     queryKey: ['userInfo'],
     queryFn: getUserInfo,
   })
-
   const { data: appConfig, isLoading: isConfigLoading } = useQuery({
     queryKey: ['appConfig'],
     queryFn: getAppConfig,
   })
 
-  // Clear URL params after reading them
   useEffect(() => {
-    const success = searchParams.get('success')
-    const error = searchParams.get('error')
-    if (success || error) {
+    if (searchParams.get('success') || searchParams.get('error')) {
       navigate('/dashboard', { replace: true })
     }
   }, [searchParams, navigate])
 
-  const miAuthMutation = useMutation({
-    mutationFn: startMiAuth,
-    onSuccess: (data) => {
-      window.location.href = data.auth_url
-    },
-    onError: (error: Error) => {
-      setErrorMessage(error.message)
-    },
-  })
+  const notify = (kind: 'success' | 'error', message: string) =>
+    setNotice({ kind, text: t(message) })
+  const notifyError = () => notify('error', 'messages.operationFailed')
+  const refreshUser = () => queryClient.invalidateQueries({ queryKey: ['userInfo'] })
 
   const disconnectMisskeyMutation = useMutation({
     mutationFn: disconnectMisskey,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['userInfo'] })
-      queryClient.invalidateQueries({ queryKey: ['appConfig'] })
-      setSuccessMessage(t('messages.misskeyDisconnected'))
+    onSuccess: async () => {
+      await Promise.all([refreshUser(), queryClient.invalidateQueries({ queryKey: ['appConfig'] })])
+      notify('success', 'messages.misskeyDisconnected')
     },
+    onError: notifyError,
   })
-
   const disconnectTwitterMutation = useMutation({
     mutationFn: disconnectTwitter,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['userInfo'] })
-      setSuccessMessage(t('messages.twitterDisconnected'))
+    onSuccess: async () => {
+      await refreshUser()
+      notify('success', 'messages.twitterDisconnected')
     },
+    onError: notifyError,
   })
-
   const generateTokenMutation = useMutation({
-    mutationFn: generateHeaderToken,
-    onSuccess: (data) => {
-      setGeneratedToken(data.token)
-      queryClient.invalidateQueries({ queryKey: ['userInfo'] })
+    mutationFn: async () => (await generateHeaderToken()).token,
+    gcTime: 0,
+    onSuccess: async (token) => {
+      setGeneratedToken(token)
+      await refreshUser()
     },
+    onError: notifyError,
   })
-
   const disableTokenMutation = useMutation({
     mutationFn: disableHeaderToken,
-    onSuccess: () => {
+    onSuccess: async () => {
       setGeneratedToken(null)
-      queryClient.invalidateQueries({ queryKey: ['userInfo'] })
-      setSuccessMessage(t('messages.headerTokenDisabled'))
+      await refreshUser()
+      notify('success', 'messages.headerTokenDisabled')
     },
+    onError: notifyError,
   })
-
   const regenerateURLMutation = useMutation({
     mutationFn: regenerateAPIURLToken,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['userInfo'] })
-      setSuccessMessage(t('messages.apiUrlTokenRegenerated'))
+    onSuccess: async () => {
+      await refreshUser()
+      notify('success', 'messages.apiUrlTokenRegenerated')
     },
+    onError: notifyError,
   })
-
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
       queryClient.clear()
       window.location.href = '/login'
     },
+    onError: notifyError,
   })
 
-  const handleMisskeyConnect = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!misskeyInstance.trim()) {
-      setErrorMessage(t('messages.enterMisskeyInstance'))
-      return
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      notify('success', 'messages.copiedToClipboard')
+    } catch {
+      notify('error', 'messages.clipboardError')
     }
-    miAuthMutation.mutate(misskeyInstance)
   }
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text)
-    setSuccessMessage(t('messages.copiedToClipboard'))
-    setTimeout(() => setSuccessMessage(''), 2000)
-  }
+  if (isLoading || isConfigLoading) return <Loading />
 
-  if (isLoading || isConfigLoading) {
+  const logoutButton = (
+    <button
+      type="button"
+      className="push-button"
+      onClick={() => logoutMutation.mutate()}
+      disabled={logoutMutation.isPending}
+    >
+      {t('app.logout')}
+    </button>
+  )
+
+  if (!userInfo) {
     return (
-      <div className="flex-center">
-        <div className="loading">
-          <div className="spinner"></div>
-        </div>
-      </div>
+      <>
+        <SettingsToolbar>{logoutButton}</SettingsToolbar>
+        <main className="settings">
+          <p className="notice error" role="alert">
+            {notice?.text || t('messages.errorLoadingUserInfo')}
+          </p>
+        </main>
+      </>
     )
   }
 
-  if (!userInfo) {
-    return <div>{t('messages.errorLoadingUserInfo')}</div>
-  }
-
-  const baseUrl = window.location.origin
-  const apiPostUrl = `${baseUrl}/api/post/${userInfo.api_url_token}`
+  const apiPostUrl = `${window.location.origin}/api/post/${userInfo.api_url_token}`
+  const headerEnabled = userInfo.api_header_token_enabled || Boolean(generatedToken)
+  const tokenBusy = generateTokenMutation.isPending || disableTokenMutation.isPending
+  const twitter = !appConfig?.twitter_available
+    ? { detail: t('twitter.notAvailable') }
+    : userInfo.twitter_connected
+      ? {
+          detail: userInfo.twitter_username
+            ? `@${userInfo.twitter_username}`
+            : t('status.connected'),
+          avatar: userInfo.twitter_avatar_url,
+          action: (
+            <button
+              type="button"
+              className="push-button"
+              onClick={() => disconnectTwitterMutation.mutate()}
+              disabled={disconnectTwitterMutation.isPending}
+              aria-label={t('twitter.disconnectLabel')}
+            >
+              {t('actions.disconnect')}
+            </button>
+          ),
+        }
+      : appConfig.twitter_eligibility?.eligible
+        ? {
+            detail: t('status.notConnected'),
+            action: (
+              <a
+                className="push-button primary"
+                href="/api/twitter/start"
+                aria-label={t('twitter.connectLabel')}
+              >
+                {t('actions.connect')}
+              </a>
+            ),
+          }
+        : {
+            detail: appConfig.twitter_eligibility?.reason || t('twitter.connectionNotAvailable'),
+          }
 
   return (
     <>
-      <header>
-        <h1>
-          <span className="spotify-logo">♪</span> Spotify NowPlaying
-        </h1>
-        <nav>
-          <div className="lang-switcher">
-            <button
-              className={i18n.language === 'ja' ? 'active' : ''}
-              onClick={() => i18n.changeLanguage('ja')}
-            >
-              日本語
-            </button>
-            <button
-              className={i18n.language === 'en' ? 'active' : ''}
-              onClick={() => i18n.changeLanguage('en')}
-            >
-              EN
-            </button>
-          </div>
-          <button className="secondary" onClick={() => logoutMutation.mutate()}>
-            {t('app.logout')}
-          </button>
-        </nav>
-      </header>
-
-      <div className="container">
-        {successMessage && (
-          <div className="alert success">
-            {successMessage}
-            <button
-              onClick={() => setSuccessMessage('')}
-              style={{ float: 'right', background: 'none', border: 'none', color: 'inherit' }}
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {errorMessage && (
-          <div className="alert error">
-            {errorMessage}
-            <button
-              onClick={() => setErrorMessage('')}
-              style={{ float: 'right', background: 'none', border: 'none', color: 'inherit' }}
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {/* Spotify Status */}
-        <div className="card">
-          <h2>🎵 {t('spotify.title')}</h2>
-          <div className="card-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              {userInfo.spotify_image_url && (
-                <img
-                  src={userInfo.spotify_image_url}
-                  alt="Spotify profile"
-                  style={{
-                    width: '48px',
-                    height: '48px',
-                    borderRadius: '50%',
-                    objectFit: 'cover',
-                  }}
-                />
-              )}
-              <span>
-                {userInfo.spotify_display_name ? (
-                  <>
-                    {t('spotify.connectedAs')}: <strong>{userInfo.spotify_display_name}</strong>
-                  </>
-                ) : (
-                  <>
-                    {t('spotify.connectedAs')}: <strong>{userInfo.spotify_user_id}</strong>
-                  </>
-                )}
-              </span>
-            </div>
-            <span className="status-badge connected">{t('spotify.connected')}</span>
-          </div>
+      <SettingsToolbar>{logoutButton}</SettingsToolbar>
+      <main className="settings">
+        <div className="page-heading">
+          <h1>{t('settings.title')}</h1>
+          <p>{t('app.description')}</p>
         </div>
 
-        {/* Misskey Integration */}
-        <div className="card">
-          <h2>📝 {t('misskey.title')}</h2>
-          {userInfo.misskey_connected ? (
-            <>
-              <div className="card-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  {userInfo.misskey_avatar_url && (
-                    <img
-                      src={userInfo.misskey_avatar_url}
-                      alt="Misskey avatar"
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                      }}
-                    />
-                  )}
-                  <div>
-                    <div>
-                      <strong>{userInfo.misskey_username || t('misskey.unknown')}</strong>
-                      {userInfo.misskey_host && (
-                        <span style={{ color: '#888' }}>@{userInfo.misskey_host}</span>
-                      )}
-                    </div>
-                    {userInfo.misskey_instance_url && (
-                      <div style={{ fontSize: '0.9em', color: '#666' }}>
-                        {userInfo.misskey_instance_url}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <span className="status-badge connected">{t('misskey.connected')}</span>
-              </div>
-              <button
-                className="danger"
-                onClick={() => disconnectMisskeyMutation.mutate()}
-                disabled={disconnectMisskeyMutation.isPending}
-              >
-                {t('misskey.disconnect')}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="card-row">
-                <span>{t('misskey.notConnected')}</span>
-                <span className="status-badge disconnected">{t('misskey.disconnected')}</span>
-              </div>
-              <form onSubmit={handleMisskeyConnect}>
-                <div className="input-group">
-                  <input
-                    type="text"
-                    placeholder="misskey.tld"
-                    value={misskeyInstance}
-                    onChange={(e) => setMisskeyInstance(e.target.value)}
-                  />
-                  <button type="submit" className="primary" disabled={miAuthMutation.isPending}>
-                    {miAuthMutation.isPending ? t('misskey.connecting') : t('misskey.connect')}
+        {notice && (
+          <div className={`notice ${notice.kind}`}>
+            <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
+            <button
+              type="button"
+              className="dismiss-button"
+              aria-label={t('actions.dismiss')}
+              onClick={() => setNotice(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        <section className="settings-group" aria-labelledby="accounts-title">
+          <h2 id="accounts-title">{t('settings.accounts')}</h2>
+          <ul className="settings-sheet accounts">
+            <AccountRow
+              service="spotify"
+              title="Spotify"
+              detail={userInfo.spotify_display_name || userInfo.spotify_user_id}
+              avatar={userInfo.spotify_image_url}
+              action={<span className="connected-status">{t('status.connected')}</span>}
+            />
+            <AccountRow
+              service="misskey"
+              title="Misskey"
+              detail={
+                userInfo.misskey_connected
+                  ? `${userInfo.misskey_username || t('misskey.unknown')}${userInfo.misskey_host ? `@${userInfo.misskey_host}` : ''}`
+                  : t('status.notConnected')
+              }
+              avatar={userInfo.misskey_connected ? userInfo.misskey_avatar_url : undefined}
+              instanceUrl={userInfo.misskey_connected ? userInfo.misskey_instance_url : undefined}
+              action={
+                userInfo.misskey_connected ? (
+                  <button
+                    type="button"
+                    className="push-button"
+                    onClick={() => disconnectMisskeyMutation.mutate()}
+                    disabled={disconnectMisskeyMutation.isPending}
+                    aria-label={t('misskey.disconnectLabel')}
+                  >
+                    {t('actions.disconnect')}
+                  </button>
+                ) : (
+                  <MisskeyDialog />
+                )
+              }
+            />
+            <AccountRow service="twitter" title="X (Twitter)" {...twitter} />
+          </ul>
+        </section>
+
+        <section className="settings-group" aria-labelledby="api-title">
+          <h2 id="api-title">{t('api.title')}</h2>
+          <div className="settings-sheet api-sheet">
+            <div className="api-row">
+              <h3>{t('api.urlToken.title')}</h3>
+              <div className="value-line">
+                <code className="code-field">{apiPostUrl}</code>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="push-button"
+                    onClick={() => void copyToClipboard(apiPostUrl)}
+                    disabled={regenerateURLMutation.isPending}
+                  >
+                    {t('actions.copy')}
+                  </button>
+                  <button
+                    type="button"
+                    className="push-button"
+                    onClick={() => regenerateURLMutation.mutate()}
+                    disabled={regenerateURLMutation.isPending}
+                    aria-label={t('api.urlToken.regenerateLabel')}
+                  >
+                    {t('api.urlToken.regenerate')}
                   </button>
                 </div>
-              </form>
-            </>
-          )}
-        </div>
-
-        {/* Twitter Integration */}
-        <div className="card">
-          <h2>🐦 {t('twitter.title')}</h2>
-          {!appConfig?.twitter_available ? (
-            <div className="card-row">
-              <span style={{ color: '#888' }}>{t('twitter.notAvailable')}</span>
+              </div>
             </div>
-          ) : userInfo.twitter_connected ? (
-            <>
-              <div className="card-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  {userInfo.twitter_avatar_url && (
-                    <img
-                      src={userInfo.twitter_avatar_url}
-                      alt="Twitter avatar"
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                      }}
-                    />
-                  )}
-                  <span>
-                    {userInfo.twitter_username ? (
-                      <>
-                        {t('twitter.connectedAs')}: <strong>@{userInfo.twitter_username}</strong>
-                      </>
-                    ) : (
-                      <>{t('twitter.connected')}</>
-                    )}
-                  </span>
+            <div className="api-row">
+              <div className="token-line">
+                <div>
+                  <h3>{t('api.headerToken.title')}</h3>
+                  <p className="row-caption">
+                    {headerEnabled ? t('api.headerToken.enabled') : t('api.headerToken.disabled')}
+                  </p>
                 </div>
-                <span className="status-badge connected">{t('twitter.connected')}</span>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="push-button"
+                    onClick={() =>
+                      generateTokenMutation.mutate(undefined, {
+                        onSettled: () => generateTokenMutation.reset(),
+                      })
+                    }
+                    disabled={tokenBusy}
+                  >
+                    {headerEnabled
+                      ? t('api.headerToken.regenerate')
+                      : t('api.headerToken.generate')}
+                  </button>
+                  {headerEnabled && (
+                    <button
+                      type="button"
+                      className="push-button"
+                      onClick={() => disableTokenMutation.mutate()}
+                      disabled={tokenBusy}
+                    >
+                      {t('api.headerToken.disable')}
+                    </button>
+                  )}
+                </div>
               </div>
-              <button
-                className="danger"
-                onClick={() => disconnectTwitterMutation.mutate()}
-                disabled={disconnectTwitterMutation.isPending}
-              >
-                {t('twitter.disconnect')}
-              </button>
-            </>
-          ) : appConfig?.twitter_eligibility?.eligible ? (
-            <>
-              <div className="card-row">
-                <span>{t('twitter.notConnected')}</span>
-                <span className="status-badge disconnected">{t('twitter.disconnected')}</span>
+              {generatedToken && (
+                <div className="generated-token">
+                  <p role="status">{t('api.headerToken.warning')}</p>
+                  <div className="value-line">
+                    <code className="code-field">{generatedToken}</code>
+                    <div className="button-row">
+                      <button
+                        type="button"
+                        className="push-button"
+                        onClick={() => void copyToClipboard(generatedToken)}
+                      >
+                        {t('api.headerToken.copyToken')}
+                      </button>
+                      <button
+                        type="button"
+                        className="push-button"
+                        onClick={() => setGeneratedToken(null)}
+                      >
+                        {t('actions.done')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="api-row target-line">
+              <h3>{t('api.target.title')}</h3>
+              <div className="target-values">
+                <code>?target=misskey</code>
+                <span aria-hidden="true">/</span>
+                <code>?target=twitter</code>
               </div>
-              <a href="/api/twitter/start">
-                <button className="primary">{t('twitter.connect')}</button>
-              </a>
-            </>
-          ) : (
-            <div className="card-row">
-              <span style={{ color: '#888' }}>
-                {appConfig?.twitter_eligibility?.reason || t('twitter.connectionNotAvailable')}
-              </span>
             </div>
-          )}
-        </div>
-
-        {/* API URL */}
-        <div className="card">
-          <h2>🔗 {t('api.urlToken.title')}</h2>
-          <p style={{ color: '#888', marginBottom: '1rem', fontSize: '0.9rem' }}>
-            {t('api.urlToken.description')}
+          </div>
+          <p className="group-note">
+            <Trans i18nKey="api.headerToken.description" components={{ code: <code /> }} />
           </p>
-          <div className="code-block">
-            <code>{apiPostUrl}</code>
-            <button className="copy-button" onClick={() => copyToClipboard(apiPostUrl)}>
-              {t('api.urlToken.copy')}
-            </button>
-          </div>
-          <p style={{ color: '#888', marginTop: '0.5rem', fontSize: '0.85rem' }}>
-            {t('api.urlToken.optional')}
-          </p>
-          <div style={{ marginTop: '1rem' }}>
-            <button
-              className="secondary"
-              onClick={() => regenerateURLMutation.mutate()}
-              disabled={regenerateURLMutation.isPending}
-            >
-              {t('api.urlToken.regenerate')}
-            </button>
-          </div>
-        </div>
-
-        {/* Header Token */}
-        <div className="card">
-          <h2>🔐 {t('api.headerToken.title')}</h2>
-          <p style={{ color: '#888', marginBottom: '1rem', fontSize: '0.9rem' }}>
-            {t('api.headerToken.description')}
-          </p>
-
-          {generatedToken && (
-            <div className="token-display">
-              <p>⚠️ {t('api.headerToken.warning')}</p>
-              <code>{generatedToken}</code>
-              <button className="copy-button" onClick={() => copyToClipboard(generatedToken)}>
-                {t('api.headerToken.copyToken')}
-              </button>
-            </div>
-          )}
-
-          <div className="card-row">
-            <span>
-              {t('api.headerToken.status')}
-              {': '}
-              {userInfo.api_header_token_enabled
-                ? t('api.headerToken.enabled')
-                : t('api.headerToken.disabled')}
-            </span>
-            <span
-              className={`status-badge ${userInfo.api_header_token_enabled ? 'connected' : 'disconnected'}`}
-            >
-              {userInfo.api_header_token_enabled
-                ? t('api.headerToken.enabled')
-                : t('api.headerToken.disabled')}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-            <button
-              className="primary"
-              onClick={() => generateTokenMutation.mutate()}
-              disabled={generateTokenMutation.isPending}
-            >
-              {userInfo.api_header_token_enabled
-                ? t('api.headerToken.regenerate')
-                : t('api.headerToken.generate')}
-            </button>
-            {userInfo.api_header_token_enabled && (
-              <button
-                className="danger"
-                onClick={() => disableTokenMutation.mutate()}
-                disabled={disableTokenMutation.isPending}
-              >
-                {t('api.headerToken.disable')}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Usage Examples */}
-        <div className="card">
-          <h2>📖 {t('api.examples.title')}</h2>
-          <p style={{ color: '#888', marginBottom: '1rem', fontSize: '0.9rem' }}>
-            {t('api.examples.description')}
-          </p>
-
-          <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>
-            {t('api.examples.withHeaderTitle')}:
-          </h3>
-          <div className="code-block">
-            <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{apiPostUrl}"</code>
-          </div>
-
-          <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.5rem' }}>
-            {t('api.examples.misskeyOnlyTitle')}:
-          </h3>
-          <div className="code-block">
-            <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{apiPostUrl}?target=misskey"</code>
-          </div>
-
-          <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.5rem' }}>
-            {t('api.examples.twitterOnlyTitle')}:
-          </h3>
-          <div className="code-block">
-            <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{apiPostUrl}?target=twitter"</code>
-          </div>
-        </div>
-      </div>
+          <details className="api-examples">
+            <summary>{t('api.examples.title')}</summary>
+            <p>{t('api.examples.description')}</p>
+            <dl>
+              {(
+                [
+                  ['basic', ''],
+                  ['misskeyOnly', '?target=misskey'],
+                  ['twitterOnly', '?target=twitter'],
+                ] as const
+              ).map(([example, target]) => (
+                <div key={example}>
+                  <dt>{t(`api.examples.${example}`)}</dt>
+                  <dd>
+                    <code className="code-field">
+                      {`curl -H "Authorization: Bearer YOUR_TOKEN" "${apiPostUrl}${target}"`}
+                    </code>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </section>
+      </main>
     </>
   )
 }
