@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '../test/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '../test/test-utils'
 import Dashboard from './Dashboard'
 import * as api from '../api'
 
@@ -70,7 +70,7 @@ describe('Dashboard', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      const img = screen.getByAltText('Spotify profile')
+      const img = screen.getByAltText('')
       expect(img).toHaveAttribute('src', 'https://example.com/avatar.jpg')
     })
   })
@@ -94,13 +94,27 @@ describe('Dashboard', () => {
 })
 
 describe('Dashboard - Misskey Integration', () => {
-  it('shows connect form when Misskey not connected', async () => {
+  it('opens the Misskey form and requires a hostname before starting MiAuth', async () => {
     render(<Dashboard />)
 
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText('misskey.tld')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'misskey.connect' })).toBeInTheDocument()
-    })
+    const trigger = await screen.findByRole('button', { name: 'misskey.connectLabel' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'misskey.dialogTitle' })
+    const input = within(dialog).getByRole('textbox', { name: 'misskey.instance' })
+    const submit = within(dialog).getByRole('button', { name: 'misskey.continue' })
+    fireEvent.click(submit)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('messages.enterMisskeyInstance')
+    expect(api.startMiAuth).not.toHaveBeenCalled()
+
+    vi.mocked(api.startMiAuth).mockRejectedValue(new Error('Instance unavailable'))
+    fireEvent.change(input, { target: { value: '  misskey.tld  ' } })
+    fireEvent.click(submit)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Instance unavailable')
+    expect(api.startMiAuth).toHaveBeenCalledWith('misskey.tld', expect.anything())
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'actions.cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows disconnect button when Misskey connected', async () => {
@@ -116,19 +130,21 @@ describe('Dashboard - Misskey Integration', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      expect(screen.getByText('testuser')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'misskey.disconnect' })).toBeInTheDocument()
+      expect(screen.getByText('testuser@misskey.tld')).toBeInTheDocument()
+      expect(screen.getByText('https://misskey.tld')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'misskey.disconnectLabel' })).toBeInTheDocument()
     })
   })
 })
 
 describe('Dashboard - Twitter Integration', () => {
-  it('shows connect button when Twitter available and eligible', async () => {
+  it('shows one status and an OAuth link when Twitter is available and eligible', async () => {
     render(<Dashboard />)
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'twitter.connect' })).toBeInTheDocument()
-    })
+    const link = await screen.findByRole('link', { name: 'twitter.connectLabel' })
+    expect(link).toHaveAttribute('href', '/api/twitter/start')
+    const row = screen.getByRole('heading', { name: 'X (Twitter)' }).closest('li')!
+    expect(within(row).getByText('status.notConnected')).toBeInTheDocument()
   })
 
   it('shows not available message when Twitter not available', async () => {
@@ -156,7 +172,7 @@ describe('Dashboard - Twitter Integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('@twitteruser', { exact: false })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'twitter.disconnect' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'twitter.disconnectLabel' })).toBeInTheDocument()
     })
   })
 
@@ -173,6 +189,7 @@ describe('Dashboard - Twitter Integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Misskey connection required')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'twitter.connectLabel' })).not.toBeInTheDocument()
     })
   })
 })
@@ -191,7 +208,7 @@ describe('Dashboard - API Settings', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'api.urlToken.copy' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'actions.copy' })).toBeInTheDocument()
     })
   })
 
@@ -199,7 +216,9 @@ describe('Dashboard - API Settings', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'api.urlToken.regenerate' })).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'api.urlToken.regenerateLabel' }),
+      ).toBeInTheDocument()
     })
   })
 
@@ -207,7 +226,7 @@ describe('Dashboard - API Settings', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      expect(screen.getByText(/api.headerToken.status/)).toBeInTheDocument()
+      expect(screen.getByText('api.headerToken.disabled')).toBeInTheDocument()
     })
   })
 
@@ -229,7 +248,35 @@ describe('Dashboard - API Settings', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'api.headerToken.disable' })).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'api.headerToken.copyToken' }),
+      ).not.toBeInTheDocument()
     })
+  })
+
+  it('shows a newly issued token only until the notice is closed', async () => {
+    vi.mocked(api.getUserInfo).mockResolvedValue({
+      ...mockUserInfo,
+      api_header_token_enabled: true,
+    })
+    vi.mocked(api.generateHeaderToken).mockResolvedValue({ token: 'new-test-token', message: '' })
+
+    render(<Dashboard />)
+    const reissue = await screen.findByRole('button', { name: 'api.headerToken.regenerate' })
+    expect(screen.queryByText('new-test-token')).not.toBeInTheDocument()
+    fireEvent.click(reissue)
+    expect(await screen.findByText('new-test-token')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'api.headerToken.copyToken' }))
+    expect(await screen.findByText('messages.copiedToClipboard')).toBeInTheDocument()
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('new-test-token')
+    fireEvent.click(screen.getByRole('button', { name: 'actions.done' }))
+
+    expect(screen.queryByText('new-test-token')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'api.headerToken.copyToken' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('api.headerToken.enabled')).toBeInTheDocument()
   })
 })
 
@@ -247,8 +294,8 @@ describe('Dashboard - Usage Examples', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      expect(screen.getByText(/target=misskey/)).toBeInTheDocument()
-      expect(screen.getByText(/target=twitter/)).toBeInTheDocument()
+      expect(screen.getByText('?target=misskey')).toBeVisible()
+      expect(screen.getByText('?target=twitter')).toBeVisible()
     })
   })
 

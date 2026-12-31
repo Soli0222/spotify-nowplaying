@@ -1,85 +1,87 @@
 {
   "app": {
-    "title": "Spotify NowPlaying",
-    "logout": "Logout",
-    "description": "Share your currently playing music to Misskey and Twitter",
-    "loginWithSpotify": "Login with Spotify"
+    "logout": "Log out",
+    "description": "Share the track playing on Spotify to Misskey and X.",
+    "loginWithSpotify": "Log in with Spotify"
   },
-  "spotify": {
-    "title": "Spotify",
-    "connectedAs": "Connected as:",
-    "connected": "Connected"
+  "settings": {
+    "title": "Settings",
+    "accounts": "Linked accounts"
+  },
+  "status": {
+    "connected": "Connected",
+    "notConnected": "Not connected"
+  },
+  "actions": {
+    "connect": "Connect…",
+    "disconnect": "Disconnect",
+    "copy": "Copy",
+    "cancel": "Cancel",
+    "done": "Done",
+    "dismiss": "Dismiss notification"
   },
   "misskey": {
-    "title": "Misskey",
-    "connected": "Connected",
-    "disconnected": "Disconnected",
-    "instance": "Instance:",
-    "notConnected": "Not connected",
-    "placeholder": "misskey.tld",
-    "connect": "Connect",
-    "connecting": "Connecting...",
-    "disconnect": "Disconnect",
-    "notAvailable": "Misskey integration is not available",
+    "connectLabel": "Connect… (Misskey)",
+    "disconnectLabel": "Disconnect Misskey",
+    "dialogTitle": "Connect Misskey",
+    "dialogDescription": "Enter an instance to continue to Misskey’s MiAuth authorization screen.",
+    "instance": "Instance hostname or URL",
+    "continue": "Continue",
+    "connecting": "Connecting…",
     "unknown": "Unknown"
   },
   "twitter": {
-    "title": "Twitter",
-    "connected": "Connected",
-    "disconnected": "Disconnected",
-    "connectedAs": "Connected as",
-    "notConnected": "Not connected",
-    "connect": "Connect Twitter",
-    "disconnect": "Disconnect",
-    "notAvailable": "Twitter integration is not available",
-    "connectionNotAvailable": "Twitter connection not available"
+    "connectLabel": "Connect… (X)",
+    "disconnectLabel": "Disconnect X",
+    "notAvailable": "X integration is unavailable",
+    "connectionNotAvailable": "X cannot be connected"
   },
   "api": {
-    "title": "API Settings",
+    "title": "Direct API posting",
     "urlToken": {
-      "title": "API Posting URL",
-      "description": "Call this URL with a header token to post your currently playing track to connected platforms.",
-      "copy": "Copy",
-      "regenerate": "Regenerate URL",
-      "optional": "Optional: Add ?target=misskey or ?target=twitter to post to specific platform only."
+      "title": "Posting endpoint URL",
+      "regenerate": "Regenerate",
+      "regenerateLabel": "Regenerate posting endpoint URL"
     },
     "headerToken": {
-      "title": "Header Token",
-      "description": "API posting requires an Authorization: Bearer token header. The token is shown only once when generated.",
+      "title": "Authentication token (header)",
+      "description": "Send the token in the <code>Authorization: Bearer</code> header. You can view it only when it is issued.",
       "enabled": "Enabled",
       "disabled": "Disabled",
-      "status": "Status",
-      "generate": "Generate Token",
-      "regenerate": "Regenerate Token",
+      "generate": "Issue token",
+      "regenerate": "Reissue token",
       "disable": "Disable",
-      "copyToken": "Copy Token",
-      "warning": "Save this token now - it will not be shown again!"
+      "copyToken": "Copy token",
+      "warning": "Save this token now. You cannot view it again after closing this notice."
+    },
+    "target": {
+      "title": "Target parameter"
     },
     "examples": {
-      "title": "Usage Examples",
-      "description": "Examples of how to call the API:",
-      "basicTitle": "Basic",
-      "withHeaderTitle": "With header token",
-      "misskeyOnlyTitle": "Post to Misskey only",
-      "twitterOnlyTitle": "Post to Twitter only"
+      "title": "Request examples",
+      "description": "These requests post the currently playing track. Omit the target to post to all linked destinations.",
+      "basic": "All linked destinations",
+      "misskeyOnly": "Misskey only",
+      "twitterOnly": "X only"
     }
   },
   "messages": {
-    "copiedToClipboard": "Copied to clipboard!",
-    "misskeyConnected": "Misskey connected successfully!",
-    "twitterConnected": "Twitter connected successfully!",
-    "misskeyDisconnected": "Misskey disconnected",
-    "twitterDisconnected": "Twitter disconnected",
-    "headerTokenDisabled": "Header token disabled",
-    "apiUrlTokenRegenerated": "API URL token regenerated",
-    "enterMisskeyInstance": "Please enter a Misskey instance URL",
-    "operationSuccess": "Operation completed successfully!",
+    "loading": "Loading…",
+    "copiedToClipboard": "Copied to clipboard",
+    "clipboardError": "Could not copy to the clipboard",
+    "misskeyConnected": "Connected to Misskey",
+    "twitterConnected": "Connected to X",
+    "misskeyDisconnected": "Disconnected from Misskey",
+    "twitterDisconnected": "Disconnected from X",
+    "headerTokenDisabled": "Authentication token disabled",
+    "apiUrlTokenRegenerated": "Posting endpoint URL regenerated",
+    "enterMisskeyInstance": "Enter the Misskey instance hostname or URL",
+    "operationSuccess": "Operation complete",
+    "operationFailed": "Could not complete the action. Try again.",
     "error": "Error",
-    "errorLoadingUserInfo": "Error loading user info"
+    "errorLoadingUserInfo": "Could not load user information"
   },
   "language": {
-    "label": "Language",
-    "ja": "日本語",
-    "en": "English"
+    "label": "Language"
   }
 }
