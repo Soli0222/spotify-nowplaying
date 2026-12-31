@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.7.0](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.5...v4.7.0) (2026-12-31)
+
+
+### 新機能
+
+* **ui:** redesign settings with macOS surfaces ([#606](https://github.com/Soli0222/spotify-nowplaying/issues/606)) ([edb9b99](https://github.com/Soli0222/spotify-nowplaying/commit/edb9b99a4e600da73986923f6cbc58bbe7e98e66))
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update node @tanstack/react-query to ^5.108.10 ([#601](https://github.com/Soli0222/spotify-nowplaying/issues/601)) ([504df44](https://github.com/Soli0222/spotify-nowplaying/commit/504df447abc6cb30b85087a6b935870f7b98e3eb))
+* **deps:** update node @tanstack/react-query to ^5.108.11 ([#603](https://github.com/Soli0222/spotify-nowplaying/issues/603)) ([0ac70a3](https://github.com/Soli0222/spotify-nowplaying/commit/0ac70a36ce11a9c2ca269a10d6f7eb15d80cf113))
+* **deps:** update node @tanstack/react-query to ^5.109.0 ([#605](https://github.com/Soli0222/spotify-nowplaying/issues/605)) ([f0cf491](https://github.com/Soli0222/spotify-nowplaying/commit/f0cf491dac1e4cc3f0847f549db6f592eff0cd41))
+* **deps:** update node i18next to ^27.2.17 ([#598](https://github.com/Soli0222/spotify-nowplaying/issues/598)) ([a5f2b77](https://github.com/Soli0222/spotify-nowplaying/commit/a5f2b77e76035a3c9bcb491bd2efce3370166e2f))
+* **deps:** update node knip to v6.59.0 ([#604](https://github.com/Soli0222/spotify-nowplaying/issues/604)) ([72f4ed4](https://github.com/Soli0222/spotify-nowplaying/commit/72f4ed427884241dd80a382ea05bbc08df1b8e59))
+* **deps:** update node pnpm to v12.31.0 ([#600](https://github.com/Soli0222/spotify-nowplaying/issues/600)) ([9a721e9](https://github.com/Soli0222/spotify-nowplaying/commit/9a721e909fd9720810ba6d63f94a252632600829))
+* **deps:** update node react-i18next to ^18.0.5 ([#599](https://github.com/Soli0222/spotify-nowplaying/issues/599)) ([f4acac9](https://github.com/Soli0222/spotify-nowplaying/commit/f4acac92a6b45719fe5ec65cd729e23786011307))
+* **deps:** update node vite to ^8.4.6 ([#595](https://github.com/Soli0222/spotify-nowplaying/issues/595)) ([3c29f67](https://github.com/Soli0222/spotify-nowplaying/commit/3c29f67effc1737370b4f5b3e07836a154737a9d))
+* harden OAuth callbacks and deployment defaults ([#594](https://github.com/Soli0222/spotify-nowplaying/issues/594)) ([d26c761](https://github.com/Soli0222/spotify-nowplaying/commit/d26c76166a81d64772925f3b49a81499e59c5a24))
+
 ## [4.6.5](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.4...v4.6.5) (2026-12-27)
 
 
