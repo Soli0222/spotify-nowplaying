@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.7.1](https://github.com/Soli0222/spotify-nowplaying/compare/v4.7.0...v4.7.1) (2027-01-02)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update node typescript-eslint to ^8.79.0 ([#608](https://github.com/Soli0222/spotify-nowplaying/issues/608)) ([1026e89](https://github.com/Soli0222/spotify-nowplaying/commit/1026e8924d1f483ae3d467035d67f65190601ce5))
+
 ## [4.7.0](https://github.com/Soli0222/spotify-nowplaying/compare/v4.6.5...v4.7.0) (2026-12-31)
 
 
